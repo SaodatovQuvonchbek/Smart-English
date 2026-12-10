@@ -1,0 +1,41 @@
+from django.contrib import admin
+from django.urls import include, path
+from rest_framework.routers import DefaultRouter
+from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
+from core.views import (AssessmentViewSet, AttemptViewSet, CourseViewSet, DashboardView,
+                        EnrollmentViewSet, GroupViewSet, HealthView, LessonViewSet,
+                        LiveSessionViewSet, LoginView, LogoutView, MeView, ModuleViewSet,
+                        NotificationViewSet, RecommendationViewSet, RefreshView,
+                        SubmissionViewSet, TrackViewSet, UserViewSet,
+                        QuestionViewSet, AssessmentQuestionViewSet, ContentVersionViewSet)
+
+router=DefaultRouter()
+router.register('users',UserViewSet,basename='user')
+router.register('tracks',TrackViewSet,basename='track')
+router.register('enrollments',EnrollmentViewSet,basename='enrollment')
+router.register('courses',CourseViewSet,basename='course')
+router.register('modules',ModuleViewSet,basename='module')
+router.register('lessons',LessonViewSet,basename='lesson')
+router.register('assessments',AssessmentViewSet,basename='assessment')
+router.register('question-bank',QuestionViewSet,basename='question')
+router.register('assessment-items',AssessmentQuestionViewSet,basename='assessment-item')
+router.register('attempts',AttemptViewSet,basename='attempt')
+router.register('submissions',SubmissionViewSet,basename='submission')
+router.register('groups',GroupViewSet,basename='group')
+router.register('recommendations',RecommendationViewSet,basename='recommendation')
+router.register('content-versions',ContentVersionViewSet,basename='content-version')
+router.register('live-sessions',LiveSessionViewSet,basename='live-session')
+router.register('notifications',NotificationViewSet,basename='notification')
+
+urlpatterns=[
+    path('health/',HealthView.as_view(),name='health'),
+    path('admin/',admin.site.urls),
+    path('api/auth/token/',LoginView.as_view(),name='token_obtain_pair'),
+    path('api/auth/refresh/',RefreshView.as_view(),name='token_refresh'),
+    path('api/auth/logout/',LogoutView.as_view(),name='logout'),
+    path('api/me/',MeView.as_view(),name='me'),
+    path('api/dashboard/',DashboardView.as_view(),name='dashboard'),
+    path('api/',include(router.urls)),
+    path('api/schema/',SpectacularAPIView.as_view(),name='schema'),
+    path('api/docs/',SpectacularSwaggerView.as_view(url_name='schema'),name='swagger-ui'),
+]

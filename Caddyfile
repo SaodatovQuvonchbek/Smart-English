@@ -1,0 +1,30 @@
+{$SITE_HOST:smartenglish.lan} {
+    tls internal
+    encode zstd gzip
+    @api path /api/* /admin/* /health/*
+    reverse_proxy @api api:8000
+
+    root * /srv
+    file_server
+
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options nosniff
+        Referrer-Policy same-origin
+        X-Frame-Options DENY
+        Permissions-Policy "camera=(self), microphone=(self), geolocation=()"
+    }
+}
+
+media.{$SITE_HOST:smartenglish.lan} {
+    tls internal
+    reverse_proxy minio:9000
+}
+
+http://{$SITE_HOST:smartenglish.lan} {
+    redir https://{$SITE_HOST:smartenglish.lan}{uri} permanent
+}
+
+http://media.{$SITE_HOST:smartenglish.lan} {
+    redir https://media.{$SITE_HOST:smartenglish.lan}{uri} permanent
+}

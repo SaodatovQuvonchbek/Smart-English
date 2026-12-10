@@ -1,0 +1,11 @@
+{
+  "name": "Smart English — IELTS & CEFR",
+  "short_name": "Smart English",
+  "description": "IELTS va CEFR imtihonlariga shaxsiy o‘quv yo‘li bilan tayyorlaning.",
+  "lang": "uz-UZ",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f8fa",
+  "theme_color": "#111d30"
+}

@@ -5,7 +5,7 @@ from django.urls import include, path
 from django.views.static import serve
 from rest_framework.routers import DefaultRouter
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
-from core.views import (AssessmentViewSet, AttemptViewSet, CourseViewSet, DashboardView,
+from core.views import (AssessmentViewSet, AttemptViewSet, AttendanceViewSet, CourseViewSet, DashboardView,
                         EnrollmentViewSet, GroupViewSet, HealthView, LessonViewSet,
                         LiveSessionViewSet, LoginView, LogoutView, MeView, ModuleViewSet,
                         NotificationViewSet, RecommendationViewSet, RefreshView,
@@ -28,6 +28,7 @@ router.register('groups',GroupViewSet,basename='group')
 router.register('recommendations',RecommendationViewSet,basename='recommendation')
 router.register('content-versions',ContentVersionViewSet,basename='content-version')
 router.register('live-sessions',LiveSessionViewSet,basename='live-session')
+router.register('attendance',AttendanceViewSet,basename='attendance')
 router.register('notifications',NotificationViewSet,basename='notification')
 
 urlpatterns=[

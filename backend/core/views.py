@@ -18,13 +18,13 @@ from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from rest_framework_simplejwt.tokens import RefreshToken
 from drf_spectacular.utils import extend_schema, OpenApiTypes
 
-from .models import (Answer, Assessment, AssessmentQuestion, Attempt, AuditLog, ContentVersion, Course,
+from .models import (Answer, Assessment, AssessmentQuestion, Attempt, Attendance, AuditLog, ContentVersion, Course,
                      DeviceSession, Enrollment, Lesson, LessonProgress, LiveSession,
                      Module, Notification, Question, Recommendation, RecommendationRule, SkillProfile,
                      StudyGroup, Submission, Track, User)
 from .permissions import CanManageContent, IsAdminRole, IsOwnerOrStaff, IsSuperAdmin, IsTeacherOrAbove
 from .serializers import (AnswerInputSerializer, AssessmentQuestionSerializer, AssessmentSerializer, AttemptSerializer,
-                          AssessmentQuestionWriteSerializer, CourseSerializer, EnrollmentSerializer, GradeSubmissionSerializer,
+                          AssessmentQuestionWriteSerializer, AttendanceSerializer, CourseSerializer, EnrollmentSerializer, GradeSubmissionSerializer,
                           InstitutionRefreshSerializer, InstitutionTokenSerializer,
                           LessonProgressSerializer, LessonSerializer, LiveSessionSerializer,
                           ModuleSerializer, NotificationSerializer, ProvisionUserSerializer,
@@ -565,6 +565,41 @@ class ContentVersionViewSet(viewsets.ReadOnlyModelViewSet):
             owned=(Q(content_type='Course',object_id__in=course_ids)|Q(content_type='Lesson',object_id__in=lesson_ids)|Q(content_type='Assessment',object_id__in=assessment_ids)|Q(content_type='Question',object_id__in=question_ids))
             return qs.filter(owned)
         return qs.none()
+
+class AttendanceViewSet(viewsets.ModelViewSet):
+    serializer_class=AttendanceSerializer
+    permission_classes=[IsAuthenticated]
+    http_method_names=['get','post','patch','head','options']
+    def get_permissions(self):return [IsAuthenticated()] if self.action=='check_in' or self.request.method in ('GET','HEAD','OPTIONS') else [IsTeacherOrAbove()]
+    def get_queryset(self):
+        if getattr(self,'swagger_fake_view',False):return Attendance.objects.none()
+        user=self.request.user;qs=Attendance.objects.select_related('session','user')
+        if user.role in ('admin','super_admin') or user.is_superuser:return qs.order_by('-joined_at','-id')
+        if user.role=='teacher':return qs.filter(session__group__teacher=user).order_by('-joined_at','-id')
+        return qs.filter(user=user).order_by('-joined_at','-id')
+    def perform_create(self,serializer):
+        user=self.request.user;session=serializer.validated_data['session']
+        if user.role=='student':
+            if not session.group.students.filter(pk=user.pk).exists():raise PermissionDenied('Faqat o‘zingiz biriktirilgan guruh darsiga qatnashishingiz mumkin.')
+            attendee=user
+        elif user.role=='teacher':
+            if session.group.teacher_id!=user.id:raise PermissionDenied('Faqat o‘zingizning guruhingiz davomatini kiritishingiz mumkin.')
+            attendee=serializer.validated_data['user']
+        else:attendee=serializer.validated_data['user']
+        if attendee.role!=User.Role.STUDENT or not session.group.students.filter(pk=attendee.pk).exists():raise ValidationError({'user':'Davomat faqat shu guruhga biriktirilgan o‘quvchi uchun kiritiladi.'})
+        serializer.save(user=attendee,joined_at=timezone.now())
+    @action(detail=False,methods=['post'])
+    def check_in(self,request):
+        if request.user.role!=User.Role.STUDENT:raise PermissionDenied('Check-in faqat o‘quvchi akkaunti bilan bajariladi.')
+        session_id=request.data.get('session')
+        try:session=LiveSession.objects.select_related('group').get(pk=session_id)
+        except (LiveSession.DoesNotExist,ValueError,TypeError):raise ValidationError({'session':'Jonli dars topilmadi.'})
+        if not session.group.students.filter(pk=request.user.pk).exists():raise PermissionDenied('Faqat o‘zingiz biriktirilgan guruh darsiga qatnashishingiz mumkin.')
+        now=timezone.now()
+        if now>session.ends_at:raise ValidationError('Dars tugaganidan keyin check-in qilib bo‘lmaydi.')
+        item,created=Attendance.objects.get_or_create(session=session,user=request.user,defaults={'joined_at':now,'status':'attended'})
+        if not created and item.left_at is None:item.joined_at=now;item.status='attended';item.save(update_fields=['joined_at','status'])
+        return Response(AttendanceSerializer(item,context={'request':request}).data,status=201 if created else 200)
 
 class LiveSessionViewSet(viewsets.ModelViewSet):
     serializer_class=LiveSessionSerializer

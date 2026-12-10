@@ -6,7 +6,7 @@ from rest_framework_simplejwt.serializers import TokenObtainPairSerializer, Toke
 from rest_framework_simplejwt.tokens import RefreshToken
 from drf_spectacular.utils import extend_schema_field
 
-from .models import (Answer, Assessment, AssessmentQuestion, Attempt, ContentVersion, Course, DeviceSession,
+from .models import (Answer, Assessment, AssessmentQuestion, Attempt, Attendance, ContentVersion, Course, DeviceSession,
                      Enrollment, Lesson, LessonProgress, LiveSession, Module, Notification, Question,
                      Recommendation, SkillProfile, StudyGroup, Submission, Track, User)
 
@@ -253,6 +253,18 @@ class StudyGroupSerializer(serializers.ModelSerializer):
         students=attrs.get('students')
         if students is not None and track and any(not student.enrollments.filter(track=track).exists() for student in students):raise serializers.ValidationError({'students':'O‘quvchilar tanlangan yo‘nalishga enrollment qilingan bo‘lishi kerak.'})
         return attrs
+
+class AttendanceSerializer(serializers.ModelSerializer):
+    student_name=serializers.CharField(source='user.get_full_name',read_only=True)
+    class Meta: model=Attendance; fields=('id','session','user','student_name','joined_at','left_at','status'); read_only_fields=('id','joined_at','left_at')
+    def get_fields(self):
+        fields=super().get_fields();request=self.context.get('request')
+        if self.instance and request and request.user.role not in ('admin','super_admin') and not request.user.is_superuser:
+            fields['session'].read_only=True;fields['user'].read_only=True
+        return fields
+    def validate_status(self,value):
+        if value not in {'registered','attended','late','absent','excused'}:raise serializers.ValidationError('Davomat holati noto‘g‘ri.')
+        return value
 
 class LiveSessionSerializer(serializers.ModelSerializer):
     class Meta: model=LiveSession; fields='__all__'; read_only_fields=('id','created_at')

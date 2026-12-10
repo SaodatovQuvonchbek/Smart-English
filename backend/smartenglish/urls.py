@@ -1,5 +1,8 @@
+from pathlib import Path
+from django.conf import settings
 from django.contrib import admin
 from django.urls import include, path
+from django.views.static import serve
 from rest_framework.routers import DefaultRouter
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from core.views import (AssessmentViewSet, AttemptViewSet, CourseViewSet, DashboardView,
@@ -39,3 +42,8 @@ urlpatterns=[
     path('api/schema/',SpectacularAPIView.as_view(),name='schema'),
     path('api/docs/',SpectacularSwaggerView.as_view(url_name='schema'),name='swagger-ui'),
 ]
+
+frontend_root=Path(settings.BASE_DIR).parent
+frontend_assets=('index.html','app.js','api-client.js','styles.css','management.css','api-ui.css','manifest.webmanifest','sw.js')
+urlpatterns.extend(path(asset,serve,{'path':asset,'document_root':frontend_root}) for asset in frontend_assets)
+urlpatterns.append(path('',serve,{'path':'index.html','document_root':frontend_root},name='frontend-home'))

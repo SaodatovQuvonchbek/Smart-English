@@ -64,6 +64,9 @@ class AssessmentWorkflowTests(APITestCase):
         self.client.force_authenticate(self.student)
 
     def test_question_answer_key_is_not_returned_and_attempt_autosaves_scores(self):
+        catalog=self.client.get('/api/assessments/')
+        self.assertEqual(catalog.status_code,status.HTTP_200_OK)
+        self.assertNotIn('items',catalog.data['results'][0])
         started=self.client.post(f'/api/assessments/{self.assessment.id}/start/',{},format='json')
         self.assertEqual(started.status_code,status.HTTP_201_CREATED)
         self.assertEqual(len(started.data['questions']),2)

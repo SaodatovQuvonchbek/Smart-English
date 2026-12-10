@@ -132,6 +132,11 @@ class AssessmentQuestionWriteSerializer(serializers.ModelSerializer):
 class AssessmentSerializer(serializers.ModelSerializer):
     items=AssessmentQuestionSerializer(many=True,read_only=True)
     class Meta: model=Assessment; fields='__all__'; read_only_fields=('id','created_by','created_at')
+    def to_representation(self,instance):
+        data=super().to_representation(instance)
+        user=self.context.get('request').user if self.context.get('request') else None
+        if user and user.is_authenticated and user.role=='student':data.pop('items',None)
+        return data
     def validate_sections(self,value):
         if not isinstance(value,list):raise serializers.ValidationError('sections maydoni ro‘yxat bo‘lishi kerak.')
         total=0;keys=set()
@@ -174,7 +179,7 @@ class AttemptSerializer(serializers.ModelSerializer):
         visible=obj.status in ('submitted','graded','expired')
         sections=dict(AssessmentQuestion.objects.filter(assessment=obj.assessment).values_list('question_id','section'))
         results=[]
-        for answer in obj.answers.select_related('question'):
+        for answer in obj.answers.select_related('question').order_by('id'):
             item={'question_id':answer.question_id,'section':sections.get(answer.question_id,''),'response':answer.response,'is_correct':answer.is_correct if visible else None,'points_awarded':answer.points_awarded if visible else None}
             if visible:item.update({'correct_answer':answer.question.answer_key,'explanation':answer.question.explanation})
             results.append(item)
@@ -193,10 +198,16 @@ class SubmissionSerializer(serializers.ModelSerializer):
     class Meta: model=Submission; fields=('id','user','user_name','assessment','kind','text_response','audio_file','word_count','status','ai_preliminary','rubric_scores','teacher_feedback','teacher','submitted_at','graded_at'); read_only_fields=('id','user','user_name','word_count','status','ai_preliminary','rubric_scores','teacher','submitted_at','graded_at')
     @extend_schema_field(serializers.CharField())
     def get_user_name(self,obj): return obj.user.get_full_name() or obj.user.username
+    def validate_text_response(self,value):
+        if len(value)>100000:raise serializers.ValidationError('Matn javobi 100 000 belgidan oshmasligi kerak.')
+        return value
     def validate(self,attrs):
         kind=attrs.get('kind',self.instance.kind if self.instance else None)
         text=attrs.get('text_response','')
         media=attrs.get('audio_file')
+        assessment=attrs.get('assessment',self.instance.assessment if self.instance else None)
+        request=self.context.get('request')
+        if assessment and request and request.user.role=='student' and (not assessment.published or not request.user.enrollments.filter(track=assessment.track).exists()):raise serializers.ValidationError({'assessment':'Bu imtihonga yuborish uchun enrollment va nashr holati talab qilinadi.'})
         if kind==Submission.Kind.WRITING and not text.strip():raise serializers.ValidationError({'text_response':'Writing javobini kiriting.'})
         if kind==Submission.Kind.SPEAKING and not text.strip() and not media:raise serializers.ValidationError('Speaking uchun audio yoki matn javobi kerak.')
         if media and media.size>100*1024*1024:raise serializers.ValidationError({'audio_file':'Audio hajmi 100 MB dan oshmasligi kerak.'})

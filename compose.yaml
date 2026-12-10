@@ -150,6 +150,8 @@ services:
       - ./app.js:/srv/app.js:ro
       - ./styles.css:/srv/styles.css:ro
       - ./management.css:/srv/management.css:ro
+      - ./api-ui.css:/srv/api-ui.css:ro
+      - ./api-client.js:/srv/api-client.js:ro
       - ./manifest.webmanifest:/srv/manifest.webmanifest:ro
       - ./sw.js:/srv/sw.js:ro
       - static_data:/srv/static:ro

@@ -1,9 +1,11 @@
 from django.urls import reverse
 from rest_framework.test import APITestCase
+from datetime import timedelta
+from django.utils import timezone
 from rest_framework import status
 
 from .models import (Assessment, AssessmentQuestion, Attempt, Course, DeviceSession,
-                    Enrollment, Module, Question, Recommendation, Track, User)
+                    Enrollment, LiveSession, Module, Question, Recommendation, StudyGroup, Track, User)
 
 class AuthAndRoleTests(APITestCase):
     def setUp(self):
@@ -64,6 +66,9 @@ class AssessmentWorkflowTests(APITestCase):
         self.client.force_authenticate(self.student)
 
     def test_question_answer_key_is_not_returned_and_attempt_autosaves_scores(self):
+        catalog=self.client.get('/api/assessments/')
+        self.assertEqual(catalog.status_code,status.HTTP_200_OK)
+        self.assertNotIn('items',catalog.data['results'][0])
         started=self.client.post(f'/api/assessments/{self.assessment.id}/start/',{},format='json')
         self.assertEqual(started.status_code,status.HTTP_201_CREATED)
         self.assertEqual(len(started.data['questions']),2)
@@ -98,6 +103,27 @@ class AssessmentWorkflowTests(APITestCase):
         self.client.force_authenticate(teacher)
         blocked=self.client.patch(f'/api/question-bank/{self.q1.id}/',{'prompt':{'en':'Tampered'}},format='json')
         self.assertEqual(blocked.status_code,status.HTTP_404_NOT_FOUND)
+
+    def test_live_session_checkin_is_self_only_and_idempotent(self):
+        teacher=User.objects.create_user(username='session.teacher',password='Teacher-Session-01',role=User.Role.TEACHER)
+        group=StudyGroup.objects.create(name='Reading group',track=self.track,teacher=teacher)
+        group.students.add(self.student)
+        now=timezone.now()
+        session=LiveSession.objects.create(title='Reading live',group=group,teacher=teacher,starts_at=now-timedelta(minutes=5),ends_at=now+timedelta(minutes=40))
+        first=self.client.post('/api/attendance/check_in/',{'session':session.id},format='json')
+        second=self.client.post('/api/attendance/check_in/',{'session':session.id},format='json')
+        self.assertEqual(first.status_code,status.HTTP_201_CREATED)
+        self.assertEqual(second.status_code,status.HTTP_200_OK)
+        self.assertEqual(first.data['user'],self.student.id)
+        self.assertEqual(session.attendance.count(),1)
+        self.client.force_authenticate(teacher)
+        teacher_denied=self.client.post('/api/attendance/check_in/',{'session':session.id},format='json')
+        self.assertEqual(teacher_denied.status_code,status.HTTP_403_FORBIDDEN)
+        outsider=User.objects.create_user(username='outsider',password='Outsider-Password-01',role=User.Role.STUDENT)
+        self.client.force_authenticate(outsider)
+        denied=self.client.post('/api/attendance/check_in/',{'session':session.id},format='json')
+        self.assertEqual(denied.status_code,status.HTTP_403_FORBIDDEN)
+        self.assertEqual(session.attendance.count(),1)
 
     def test_student_can_save_progress_for_an_enrolled_published_lesson(self):
         course=Course.objects.create(track=self.track,slug='progress-course',title={'en':'Progress'},status=Course.Status.PUBLISHED)

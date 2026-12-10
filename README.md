@@ -7,7 +7,9 @@ Smart English is being built against the supplied technical assignment. The repo
 ### Learner-facing prototype
 - Responsive student dashboard, learning plan, course catalogue, analytics, vocabulary, mock-practice and live-class screens.
 - Uzbek, Russian and English interface selector.
-- Demo learner interactions and offline app-shell caching after the first visit.
+- Demo learner interactions remain available when signed out; authenticated accounts use institution-issued login and server-side roles rather than the demo role switcher.
+- Authenticated dashboard, course catalogue, analytics, timed mock start/resume, section navigation, autosave with session-scoped offline queue, Writing/Speaking submissions, teacher grading, admin user/course provisioning and live-session pages call the API. Unavailable features display a boundary notice instead of presenting demo values as real.
+- Django debug mode serves the PWA and API from one origin for local end-to-end testing; production uses the same-origin Caddy route.
 
 ### Backend foundation (`backend/`)
 - Django 5.2 + DRF API, OpenAPI schema, Django admin, PostgreSQL configuration, Redis/Celery configuration and optional private MinIO object storage.
@@ -37,7 +39,7 @@ DJANGO_DEBUG=1 ../.venv/bin/python manage.py migrate
 DJANGO_DEBUG=1 ../.venv/bin/python manage.py runserver 0.0.0.0:8000
 ```
 
-API root: `http://localhost:8000/api/`; health: `/health/`; OpenAPI: `/api/schema/`; Swagger UI: `/api/docs/`. The local SQLite database and runtime files are ignored by Git.
+The debug server serves the PWA at `http://localhost:8000/` and proxies its relative API calls on the same origin. API root: `/api/`; health: `/health/`; OpenAPI: `/api/schema/`; Swagger UI: `/api/docs/`. The local SQLite database and runtime files are ignored by Git.
 
 Run checks/tests:
 
@@ -60,4 +62,4 @@ Example key generation: `python3 -c 'import secrets; print(secrets.token_urlsafe
 
 ## Important completion boundary
 
-This is **not yet a production-complete implementation of every item in the technical assignment**. The frontend still uses sample/localStorage data and is not yet wired to the API; the demo role switcher is not production authentication. Backend endpoints and core models are foundations, not proof of a production-ready LMS. Still required before accepting real students include: connecting every UI workflow to the API; full content authoring/import/version restore/trash; section-by-section timed mocks with true reconnect/anti-cheat behavior; official Uzbekistan Multilevel question blueprints and verified cut scores; live video integration (Jitsi/BigBlueButton); complete translation-management and reporting/export; configured SMS/email/Telegram and payment providers; AI/STT service selection, privacy/legal review and evaluation validation; penetration/load/accessibility tests; verified Uzbekistan data residency; and a tested backup/restore runbook. Do not use the frontend prototype or SQLite/localStorage for real student records or secure examination.
+This is **not yet a production-complete implementation of every item in the technical assignment**. Authenticated views for login, dashboard, courses, analytics, timed mock attempts, teacher grading and selected admin operations are API-backed; other screens (weekly plan, vocabulary, lesson/media player and portions of content moderation) are incomplete or remain prototype-only. The signed-out demo role switcher is not authentication. Backend endpoints and models are a foundation, not proof of production readiness. Still required before accepting real students include: complete UI/API coverage; robust offline exam synchronization and multi-device recovery testing; question authoring/import, review, version restore and deleted-content retention; official Uzbekistan Multilevel blueprint and verified cut scores; Jitsi/BigBlueButton integration; complete translation management and reports/exports; SMS/email/Telegram and payment integrations; approved AI/STT providers with privacy review and model evaluation; penetration, load and accessibility tests; verified Uzbekistan data residency; and an exercised encrypted-backup restore runbook. Do not use prototype/localStorage screens for authoritative records or exams.

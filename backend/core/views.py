@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+import json
 import os
 from decimal import Decimal, ROUND_HALF_UP
 import random
@@ -17,13 +18,13 @@ from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from rest_framework_simplejwt.tokens import RefreshToken
 from drf_spectacular.utils import extend_schema, OpenApiTypes
 
-from .models import (Answer, Assessment, AssessmentQuestion, Attempt, AuditLog, ContentVersion, Course,
+from .models import (Answer, Assessment, AssessmentQuestion, Attempt, Attendance, AuditLog, ContentVersion, Course,
                      DeviceSession, Enrollment, Lesson, LessonProgress, LiveSession,
                      Module, Notification, Question, Recommendation, RecommendationRule, SkillProfile,
                      StudyGroup, Submission, Track, User)
 from .permissions import CanManageContent, IsAdminRole, IsOwnerOrStaff, IsSuperAdmin, IsTeacherOrAbove
 from .serializers import (AnswerInputSerializer, AssessmentQuestionSerializer, AssessmentSerializer, AttemptSerializer,
-                          AssessmentQuestionWriteSerializer, CourseSerializer, EnrollmentSerializer, GradeSubmissionSerializer,
+                          AssessmentQuestionWriteSerializer, AttendanceSerializer, CourseSerializer, EnrollmentSerializer, GradeSubmissionSerializer,
                           InstitutionRefreshSerializer, InstitutionTokenSerializer,
                           LessonProgressSerializer, LessonSerializer, LiveSessionSerializer,
                           ModuleSerializer, NotificationSerializer, ProvisionUserSerializer,
@@ -237,7 +238,7 @@ class AssessmentViewSet(AuditMixin,viewsets.ModelViewSet):
     filterset_fields=('track','kind','published')
     def get_queryset(self):
         if getattr(self,'swagger_fake_view',False):return Assessment.objects.none()
-        qs=Assessment.objects.prefetch_related('items__question')
+        qs=Assessment.objects.prefetch_related('items__question').order_by('id')
         user=self.request.user
         if user.role=='student': qs=qs.filter(published=True,track__enrollments__user=user)
         elif user.role=='teacher': qs=qs.filter(Q(created_by=user)|Q(published=True))
@@ -273,7 +274,7 @@ class AssessmentViewSet(AuditMixin,viewsets.ModelViewSet):
             if assessment.randomize_questions: random.shuffle(items)
             for index,item in enumerate(items): Answer.objects.create(attempt=attempt,question=item.question,response={})
         questions=[{'section':item.section,'order':position,**QuestionSerializer(item.question,context={'request':request}).data} for position,item in enumerate(items)]
-        return Response({'attempt':AttemptSerializer(attempt,context={'request':request}).data,'questions':questions,'autosave_seconds':10},status=201)
+        return Response({'attempt':AttemptSerializer(attempt,context={'request':request}).data,'questions':questions,'sections':sections,'autosave_seconds':10},status=201)
 
 class QuestionViewSet(AuditMixin,viewsets.ModelViewSet):
     serializer_class=QuestionSerializer
@@ -331,12 +332,23 @@ class AttemptViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes=[IsAuthenticated,IsOwnerOrStaff]
     def get_queryset(self):
         if getattr(self,'swagger_fake_view',False):return Attempt.objects.none()
-        user=self.request.user;qs=Attempt.objects.select_related('assessment','user').prefetch_related('answers__question')
+        user=self.request.user;qs=Attempt.objects.select_related('assessment','user').prefetch_related('answers__question').order_by('-started_at','-id')
         if user.role in ('admin','super_admin') or user.is_superuser:return qs
         if user.role=='teacher':
             student_ids=user.teaching_groups.values_list('students__id',flat=True)
             return qs.filter(Q(user=user)|Q(user_id__in=student_ids)).distinct()
         return qs.filter(user=user)
+    @action(detail=True,methods=['get'])
+    def resume(self,request,pk=None):
+        attempt=self.get_object()
+        if attempt.status!=Attempt.Status.IN_PROGRESS:raise ValidationError('Faqat davom etayotgan urinishni qayta ochish mumkin.')
+        sections=attempt.assessment.sections or [];idx=int(attempt.section_state.get('current_section',0))
+        if sections and idx>=len(sections):raise ValidationError('Imtihon bo‘limi holati noto‘g‘ri.')
+        items=AssessmentQuestion.objects.filter(assessment=attempt.assessment,question__is_approved=True).select_related('question').order_by('order')
+        if sections:
+            section=sections[idx];section_key=str(section.get('key') or section.get('name') or idx);items=items.filter(section=section_key)
+        questions=[{'section':item.section,'order':position,**QuestionSerializer(item.question,context={'request':request}).data} for position,item in enumerate(items)]
+        return Response({'attempt':AttemptSerializer(attempt,context={'request':request}).data,'questions':questions,'sections':sections,'autosave_seconds':10})
     @action(detail=True,methods=['post'])
     def save_answer(self,request,pk=None):
         attempt=self.get_object()
@@ -463,7 +475,7 @@ def _cefr_from_thresholds(percentage, table):
 
 def _normalise(value):
     if isinstance(value,str):return ' '.join(value.strip().casefold().split())
-    if isinstance(value,list):return sorted(_normalise(x) for x in value)
+    if isinstance(value,list):return sorted((_normalise(x) for x in value),key=lambda item:json.dumps(item,ensure_ascii=False,sort_keys=True,default=str))
     if isinstance(value,dict):return {k:_normalise(v) for k,v in sorted(value.items())}
     return value
 
@@ -479,7 +491,7 @@ class SubmissionViewSet(viewsets.ModelViewSet):
     http_method_names=['get','post','head','options']
     def get_queryset(self):
         if getattr(self,'swagger_fake_view',False):return Submission.objects.none()
-        user=self.request.user;qs=Submission.objects.select_related('user','teacher','assessment')
+        user=self.request.user;qs=Submission.objects.select_related('user','teacher','assessment').order_by('-submitted_at','-id')
         if user.role in ('admin','super_admin') or user.is_superuser:return qs
         if user.role=='teacher':
             student_ids=user.teaching_groups.values_list('students__id',flat=True)
@@ -554,6 +566,41 @@ class ContentVersionViewSet(viewsets.ReadOnlyModelViewSet):
             return qs.filter(owned)
         return qs.none()
 
+class AttendanceViewSet(viewsets.ModelViewSet):
+    serializer_class=AttendanceSerializer
+    permission_classes=[IsAuthenticated]
+    http_method_names=['get','post','patch','head','options']
+    def get_permissions(self):return [IsAuthenticated()] if self.action=='check_in' or self.request.method in ('GET','HEAD','OPTIONS') else [IsTeacherOrAbove()]
+    def get_queryset(self):
+        if getattr(self,'swagger_fake_view',False):return Attendance.objects.none()
+        user=self.request.user;qs=Attendance.objects.select_related('session','user')
+        if user.role in ('admin','super_admin') or user.is_superuser:return qs.order_by('-joined_at','-id')
+        if user.role=='teacher':return qs.filter(session__group__teacher=user).order_by('-joined_at','-id')
+        return qs.filter(user=user).order_by('-joined_at','-id')
+    def perform_create(self,serializer):
+        user=self.request.user;session=serializer.validated_data['session']
+        if user.role=='student':
+            if not session.group.students.filter(pk=user.pk).exists():raise PermissionDenied('Faqat o‘zingiz biriktirilgan guruh darsiga qatnashishingiz mumkin.')
+            attendee=user
+        elif user.role=='teacher':
+            if session.group.teacher_id!=user.id:raise PermissionDenied('Faqat o‘zingizning guruhingiz davomatini kiritishingiz mumkin.')
+            attendee=serializer.validated_data['user']
+        else:attendee=serializer.validated_data['user']
+        if attendee.role!=User.Role.STUDENT or not session.group.students.filter(pk=attendee.pk).exists():raise ValidationError({'user':'Davomat faqat shu guruhga biriktirilgan o‘quvchi uchun kiritiladi.'})
+        serializer.save(user=attendee,joined_at=timezone.now())
+    @action(detail=False,methods=['post'])
+    def check_in(self,request):
+        if request.user.role!=User.Role.STUDENT:raise PermissionDenied('Check-in faqat o‘quvchi akkaunti bilan bajariladi.')
+        session_id=request.data.get('session')
+        try:session=LiveSession.objects.select_related('group').get(pk=session_id)
+        except (LiveSession.DoesNotExist,ValueError,TypeError):raise ValidationError({'session':'Jonli dars topilmadi.'})
+        if not session.group.students.filter(pk=request.user.pk).exists():raise PermissionDenied('Faqat o‘zingiz biriktirilgan guruh darsiga qatnashishingiz mumkin.')
+        now=timezone.now()
+        if now>session.ends_at:raise ValidationError('Dars tugaganidan keyin check-in qilib bo‘lmaydi.')
+        item,created=Attendance.objects.get_or_create(session=session,user=request.user,defaults={'joined_at':now,'status':'attended'})
+        if not created and item.left_at is None:item.joined_at=now;item.status='attended';item.save(update_fields=['joined_at','status'])
+        return Response(AttendanceSerializer(item,context={'request':request}).data,status=201 if created else 200)
+
 class LiveSessionViewSet(viewsets.ModelViewSet):
     serializer_class=LiveSessionSerializer
     permission_classes=[IsTeacherOrAbove]
@@ -561,9 +608,9 @@ class LiveSessionViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         if getattr(self,'swagger_fake_view',False):return LiveSession.objects.none()
         user=self.request.user
-        if user.role in ('admin','super_admin') or user.is_superuser:return LiveSession.objects.select_related('group','teacher')
-        if user.role=='teacher':return LiveSession.objects.filter(teacher=user)
-        return LiveSession.objects.filter(group__students=user)
+        if user.role in ('admin','super_admin') or user.is_superuser:return LiveSession.objects.select_related('group','teacher').order_by('starts_at','id')
+        if user.role=='teacher':return LiveSession.objects.filter(teacher=user).order_by('starts_at','id')
+        return LiveSession.objects.filter(group__students=user).order_by('starts_at','id')
     def perform_create(self,serializer):serializer.save(teacher=self.request.user if self.request.user.role=='teacher' else serializer.validated_data['teacher'])
     def perform_update(self,serializer):
         if self.request.user.role=='teacher' and serializer.instance.teacher_id!=self.request.user.id:raise PermissionDenied('Faqat o‘zingizning jonli darslaringizni tahrirlashingiz mumkin.')

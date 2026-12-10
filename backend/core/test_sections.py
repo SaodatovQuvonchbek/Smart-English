@@ -14,6 +14,17 @@ class TimedSectionTests(APITestCase):
         AssessmentQuestion.objects.create(assessment=self.test,question=self.q2,order=2,section='reading')
         self.client.force_authenticate(self.user)
 
+    def test_in_progress_attempt_can_be_resumed_with_saved_answers(self):
+        started=self.client.post(f'/api/assessments/{self.test.id}/start/',{},format='json')
+        attempt_id=started.data['attempt']['id']
+        self.client.post(f'/api/attempts/{attempt_id}/save_answer/',{'question_id':self.q1.id,'response':{'value':'A'}},format='json')
+        resumed=self.client.get(f'/api/attempts/{attempt_id}/resume/')
+        self.assertEqual(resumed.status_code,status.HTTP_200_OK)
+        self.assertEqual(resumed.data['questions'][0]['section'],'listening')
+        saved=next(answer for answer in resumed.data['attempt']['answers'] if answer['question_id']==self.q1.id)
+        self.assertEqual(saved['response'],{'value':'A'})
+        self.assertEqual(len(resumed.data['sections']),2)
+
     def test_sections_are_ordered_and_cannot_be_revisited(self):
         started=self.client.post(f'/api/assessments/{self.test.id}/start/',{},format='json')
         self.assertEqual(started.status_code,status.HTTP_201_CREATED)

@@ -159,6 +159,9 @@ class AssessmentSerializer(serializers.ModelSerializer):
         if not 1<=attempts<=20:raise serializers.ValidationError({'max_attempts':'Urinish limiti 1–20 oralig‘ida bo‘lsin.'})
         total=sum(int(section.get('duration_minutes',0)) for section in sections)
         if sections and total>duration:raise serializers.ValidationError({'sections':'Bo‘limlar vaqti imtihonning umumiy vaqtiga sig‘ishi kerak.'})
+        course=attrs.get('course',self.instance.course if self.instance else None)
+        track=attrs.get('track',self.instance.track if self.instance else None)
+        if course and track and course.track_id!=track.id:raise serializers.ValidationError({'course':'Imtihon va kurs bir xil yo‘nalishda bo‘lishi kerak.'})
         return attrs
     def validate_cefr_cut_scores(self,value):
         levels={'A1','A2','B1','B2','C1','C2'}

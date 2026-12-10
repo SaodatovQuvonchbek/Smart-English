@@ -132,6 +132,7 @@ class LessonProgress(models.Model):
 class Assessment(models.Model):
     class Kind(models.TextChoices): DIAGNOSTIC='diagnostic','Diagnostika'; PRACTICE='practice','Mashq'; MOCK='mock','Mock'; MINI='mini','Mini test'
     track = models.ForeignKey(Track, on_delete=models.PROTECT, related_name='assessments')
+    course = models.ForeignKey('Course', null=True, blank=True, on_delete=models.SET_NULL, related_name='assessments')
     title = models.JSONField(default=dict)
     kind = models.CharField(max_length=16, choices=Kind.choices, default=Kind.PRACTICE, db_index=True)
     duration_minutes = models.PositiveSmallIntegerField(default=30)

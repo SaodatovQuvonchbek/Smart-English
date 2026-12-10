@@ -17,11 +17,13 @@ Open `http://localhost:4173`. For installation/offline support, open it once in 
 - Sample IELTS progress, four-skill profile, weekly plan and targeted recommendation.
 - Interactive task completion, vocabulary review/save, mock-exam preparation and a sample timed question with local autosave.
 - PWA manifest and service-worker app-shell caching for offline use after the first visit.
-- No external fonts, APIs, or hosted media; sample data stays in the browser.
+- Demo role preview for learner, teacher and administrator, with guarded management navigation.
+- Local demo user provisioning, user search/status toggling, CSV export, course draft creation and IELTS rubric-based Writing/Speaking grading queue.
+- No external fonts, APIs, or hosted media; demo records stay in the browser's localStorage.
 
 ## Prototype boundary
 
-This repository currently contains the product brief and this front-end prototype. There is no backend, database, user authentication, role-based access control, real course media, live video, AI scoring, payment processing, real exam timer workflow, multi-device session enforcement, secure storage, or production reporting. UI sample interactions and localStorage are for demonstration only and are not suitable for real learner records or secure exam delivery.
+This repository contains the product brief and a front-end prototype. The role selector is a UI preview only—not authentication or secure RBAC. There is no backend/database, real course media, live video, AI scoring, payment processing, production mock-exam workflow, multi-device session enforcement, or secure learner-data storage. Demo user/course/submission records and interactions use localStorage and are not suitable for real learner records, authoritative grading, or secure exam delivery.
 
 ## Recommended next delivery stages
 

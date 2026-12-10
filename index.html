@@ -8,6 +8,7 @@
   <title>Smart English — Shaxsiy kabinet</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="management.css">
 </head>
 <body>
   <div class="app-shell">
@@ -29,6 +30,12 @@
       <nav class="main-nav" aria-label="Resurslar">
         <button class="nav-item" data-page="vocabulary"><span class="nav-icon">Aa</span><span data-i18n="vocabulary">Lug‘at daftari</span></button>
         <button class="nav-item" data-page="live"><span class="nav-icon">◉</span><span data-i18n="live">Jonli darslar</span></button>
+      </nav>
+      <div class="nav-label staff-nav-label" id="staffNavLabel" data-i18n="institution" hidden>MUASSASA</div>
+      <nav class="main-nav staff-nav" id="staffNav" aria-label="O‘qituvchi va admin paneli" hidden>
+        <button class="nav-item" data-page="teacher"><span class="nav-icon">◉</span><span data-i18n="teacherPanel">O‘qituvchi paneli</span></button>
+        <button class="nav-item" data-page="admin"><span class="nav-icon">▦</span><span data-i18n="adminPanel">Admin boshqaruvi</span></button>
+        <button class="nav-item" data-page="users"><span class="nav-icon">♧</span><span data-i18n="userManagement">Foydalanuvchilar</span></button>
       </nav>
       <div class="sidebar-bottom">
         <div class="streak-card"><div class="streak-top"><span class="flame">♨</span><span data-i18n="streak">Kunlik faollik</span><span class="streak-days">7 kun</span></div><div class="streak-week"><i class="done">D</i><i class="done">S</i><i class="done">C</i><i class="done">P</i><i class="done">J</i><i class="done">S</i><i class="today">Y</i></div><small data-i18n="streakHint">Ajoyib! Ketma-ketlikni davom ettiring.</small></div>

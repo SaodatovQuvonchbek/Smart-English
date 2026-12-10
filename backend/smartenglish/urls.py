@@ -9,7 +9,7 @@ from core.views import (AssessmentViewSet, AttemptViewSet, AttendanceViewSet, Co
                         EnrollmentViewSet, GroupViewSet, HealthView, LessonViewSet,
                         LiveSessionViewSet, LoginView, LogoutView, MeView, ModuleViewSet,
                         NotificationViewSet, RecommendationViewSet, RefreshView,
-                        SubmissionViewSet, TrackViewSet, UserViewSet,
+                        SubmissionViewSet, TrackViewSet, UserViewSet, VocabularyEntryViewSet,
                         QuestionViewSet, AssessmentQuestionViewSet, ContentVersionViewSet)
 
 router=DefaultRouter()
@@ -29,6 +29,7 @@ router.register('recommendations',RecommendationViewSet,basename='recommendation
 router.register('content-versions',ContentVersionViewSet,basename='content-version')
 router.register('live-sessions',LiveSessionViewSet,basename='live-session')
 router.register('attendance',AttendanceViewSet,basename='attendance')
+router.register('vocabulary',VocabularyEntryViewSet,basename='vocabulary')
 router.register('notifications',NotificationViewSet,basename='notification')
 
 urlpatterns=[

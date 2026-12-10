@@ -21,7 +21,7 @@ from drf_spectacular.utils import extend_schema, OpenApiTypes
 from .models import (Answer, Assessment, AssessmentQuestion, Attempt, Attendance, AuditLog, ContentVersion, Course,
                      DeviceSession, Enrollment, Lesson, LessonProgress, LiveSession,
                      Module, Notification, Question, Recommendation, RecommendationRule, SkillProfile,
-                     StudyGroup, Submission, Track, User)
+                     StudyGroup, Submission, Track, User, VocabularyEntry)
 from .permissions import CanManageContent, IsAdminRole, IsOwnerOrStaff, IsSuperAdmin, IsTeacherOrAbove
 from .serializers import (AnswerInputSerializer, AssessmentQuestionSerializer, AssessmentSerializer, AttemptSerializer,
                           AssessmentQuestionWriteSerializer, AttendanceSerializer, CourseSerializer, EnrollmentSerializer, GradeSubmissionSerializer,
@@ -29,7 +29,7 @@ from .serializers import (AnswerInputSerializer, AssessmentQuestionSerializer, A
                           LessonProgressSerializer, LessonSerializer, LiveSessionSerializer,
                           ModuleSerializer, NotificationSerializer, ProvisionUserSerializer,
                           ContentVersionSerializer, QuestionSerializer, RecommendationSerializer, SkillProfileSerializer,
-                          StudyGroupSerializer, SubmissionSerializer, TrackSerializer,
+                          StudyGroupSerializer, SubmissionSerializer, TrackSerializer, VocabularyEntrySerializer,
                           UserPublicSerializer)
 
 class LoginView(TokenObtainPairView):
@@ -263,7 +263,7 @@ class LessonViewSet(AuditMixin,viewsets.ModelViewSet):
         serializer.is_valid(raise_exception=True)
         p=serializer.save()
         assessment=lesson.completion_assessment
-        passed=False
+        passed=assessment is None
         if assessment:
             for attempt in Attempt.objects.filter(user=request.user,assessment=assessment,status__in=[Attempt.Status.SUBMITTED,Attempt.Status.GRADED]):
                 percentage=attempt.section_state.get('percentage')
@@ -592,6 +592,37 @@ class RecommendationViewSet(viewsets.ModelViewSet):
     def perform_update(self,serializer):
         obj=serializer.save()
         if obj.status==Recommendation.Status.CLOSED:obj.closed_at=timezone.now();obj.save(update_fields=['closed_at'])
+
+class VocabularyEntryViewSet(viewsets.ModelViewSet):
+    serializer_class=VocabularyEntrySerializer
+    permission_classes=[IsAuthenticated]
+    http_method_names=['get','post','patch','delete','head','options']
+    def get_queryset(self):
+        if getattr(self,'swagger_fake_view',False):return VocabularyEntry.objects.none()
+        return VocabularyEntry.objects.filter(user=self.request.user).order_by('due_at','word','id')
+    def perform_create(self,serializer):serializer.save(user=self.request.user)
+    @action(detail=True,methods=['post'])
+    def review(self,request,pk=None):
+        raw=request.data.get('quality')
+        if isinstance(raw,float) and not raw.is_integer():raise ValidationError({'quality':'Sifat 0 va 5 oralig‘ida butun son bo‘lishi kerak.'})
+        try:quality=int(raw)
+        except (TypeError,ValueError):raise ValidationError({'quality':'Sifat 0 dan 5 oralig‘ida butun son bo‘lishi kerak.'})
+        if isinstance(raw,bool) or not 0<=quality<=5:raise ValidationError({'quality':'Sifat 0 va 5 oralig‘ida bo‘lishi kerak.'})
+        with transaction.atomic():
+            entry=VocabularyEntry.objects.select_for_update().get(pk=self.get_object().pk,user=request.user)
+            ease=Decimal(str(entry.ease_factor))+(Decimal('0.1')-Decimal(5-quality)*(Decimal('0.08')+Decimal(5-quality)*Decimal('0.02')))
+            entry.ease_factor=max(Decimal('1.30'),ease).quantize(Decimal('0.01'))
+            if quality<3:
+                entry.repetitions=0;entry.interval_days=1
+            elif entry.repetitions==0:
+                entry.repetitions=1;entry.interval_days=1
+            elif entry.repetitions==1:
+                entry.repetitions=2;entry.interval_days=6
+            else:
+                entry.repetitions+=1;entry.interval_days=max(1,round(entry.interval_days*float(entry.ease_factor)))
+            now=timezone.now();entry.last_reviewed_at=now;entry.due_at=now+timedelta(days=entry.interval_days)
+            entry.save(update_fields=['ease_factor','repetitions','interval_days','last_reviewed_at','due_at'])
+        return Response(self.get_serializer(entry).data)
 
 class ContentVersionViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class=ContentVersionSerializer

@@ -179,6 +179,18 @@ class AssessmentWorkflowTests(APITestCase):
         self.assertEqual(denied.status_code,status.HTTP_403_FORBIDDEN)
         self.assertEqual(session.attendance.count(),1)
 
+    def test_lesson_completion_requires_passing_completion_assessment(self):
+        course=Course.objects.create(track=self.track,slug='completion-test-course',title={'en':'Completion test'},status=Course.Status.PUBLISHED)
+        module=Module.objects.create(course=course,title={'en':'Reading'})
+        from .models import Lesson
+        lesson=Lesson.objects.create(module=module,title={'en':'Assessment lesson'},completion_assessment=self.assessment,is_published=True)
+        first=self.client.post(f'/api/lessons/{lesson.id}/progress/',{'video_percent':100},format='json')
+        self.assertEqual(first.status_code,status.HTTP_200_OK)
+        self.assertFalse(first.data['completed'])
+        Attempt.objects.create(user=self.student,assessment=self.assessment,status=Attempt.Status.SUBMITTED,score=Decimal('1'),section_state={'percentage':75},submitted_at=timezone.now())
+        passed=self.client.post(f'/api/lessons/{lesson.id}/progress/',{'video_percent':100},format='json')
+        self.assertTrue(passed.data['completed'])
+
     def test_student_can_save_progress_for_an_enrolled_published_lesson(self):
         course=Course.objects.create(track=self.track,slug='progress-course',title={'en':'Progress'},status=Course.Status.PUBLISHED)
         module=Module.objects.create(course=course,title={'en':'Reading'})
@@ -187,3 +199,6 @@ class AssessmentWorkflowTests(APITestCase):
         response=self.client.post(f'/api/lessons/{lesson.id}/progress/',{'video_percent':45,'last_position_seconds':90},format='json')
         self.assertEqual(response.status_code,status.HTTP_200_OK)
         self.assertEqual(response.data['video_percent'],45)
+        completed=self.client.post(f'/api/lessons/{lesson.id}/progress/',{'video_percent':100},format='json')
+        self.assertEqual(completed.status_code,status.HTTP_200_OK)
+        self.assertTrue(completed.data['completed'])

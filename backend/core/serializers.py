@@ -8,7 +8,7 @@ from drf_spectacular.utils import extend_schema_field
 
 from .models import (Answer, Assessment, AssessmentQuestion, Attempt, Attendance, ContentVersion, Course, DeviceSession,
                      Enrollment, Lesson, LessonProgress, LiveSession, Module, Notification, Question,
-                     Recommendation, SkillProfile, StudyGroup, Submission, Track, User)
+                     Recommendation, SkillProfile, StudyGroup, Submission, Track, User, VocabularyEntry)
 
 class InstitutionTokenSerializer(TokenObtainPairSerializer):
     default_error_messages = {'no_active_account': 'Login yoki parol noto‘g‘ri, yoxud akkaunt faol emas.'}
@@ -107,7 +107,7 @@ class LessonSerializer(serializers.ModelSerializer):
         return LessonProgressSerializer(p).data if p else None
     @extend_schema_field(serializers.JSONField())
     def get_materials(self,obj):
-        return [{'id':m.id,'label':m.label,'downloadable':m.downloadable,'file':m.file.url if m.file and m.downloadable else None} for m in obj.materials.all()]
+        return [{'id':m.id,'label':m.label,'downloadable':m.downloadable,'file':m.file.url if m.file and m.downloadable else None,'external_url':m.external_url or None} for m in obj.materials.all()]
 
 class QuestionSerializer(serializers.ModelSerializer):
     class Meta: model=Question; fields='__all__'; read_only_fields=('id','created_by','is_approved','created_at')
@@ -240,6 +240,19 @@ class SkillProfileSerializer(serializers.ModelSerializer):
 class RecommendationSerializer(serializers.ModelSerializer):
     lesson_title=serializers.JSONField(source='lesson.title',read_only=True)
     class Meta: model=Recommendation; fields=('id','lesson','lesson_title','reason','skill','question_type','status','created_at','closed_at'); read_only_fields=('id','user','created_at','closed_at')
+
+class VocabularyEntrySerializer(serializers.ModelSerializer):
+    class Meta:
+        model=VocabularyEntry
+        fields=('id','word','meaning','example','part_of_speech','source','interval_days','repetitions','ease_factor','due_at','last_reviewed_at','created_at')
+        read_only_fields=('id','interval_days','repetitions','ease_factor','due_at','last_reviewed_at','created_at')
+    def validate_word(self,value):
+        value=value.strip()
+        request=self.context.get('request')
+        qs=VocabularyEntry.objects.filter(user=request.user,word__iexact=value) if request and request.user.is_authenticated else VocabularyEntry.objects.none()
+        if self.instance:qs=qs.exclude(pk=self.instance.pk)
+        if qs.exists():raise serializers.ValidationError('Bu so‘z lug‘at daftaringizda allaqachon bor.')
+        return value
 
 class StudyGroupSerializer(serializers.ModelSerializer):
     teacher_name=serializers.CharField(source='teacher.get_full_name',read_only=True)

@@ -1,0 +1,195 @@
+name: smart-english
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 8
+    networks: [private]
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--save", "60", "1000"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 8
+    networks: [private]
+
+  minio:
+    image: minio/minio:latest
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    env_file: .env
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    networks: [private]
+
+  storage-init:
+    image: minio/mc:latest
+    env_file: .env
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "/config/minio_init.sh"]
+    volumes:
+      - ./backend/scripts/minio_init.sh:/config/minio_init.sh:ro
+      - ./backend/scripts/minio-policy.json:/config/minio-policy.json:ro
+    networks: [private]
+
+  api:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DB_HOST: db
+      DB_NAME: ${POSTGRES_DB:-smartenglish}
+      DB_USER: ${POSTGRES_USER:-smartenglish}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-}
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/1
+      CELERY_RESULT_BACKEND: redis://redis:6379/2
+      MEDIA_ROOT: /data/media
+      STATIC_ROOT: /data/staticfiles
+      S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-}
+      AWS_CA_BUNDLE: /caddy/caddy/pki/authorities/local/root.crt
+    volumes:
+      - media_data:/data/media
+      - static_data:/data/staticfiles
+      - caddy_data:/caddy:ro
+    command: >-
+      sh -c "python manage.py migrate --noinput &&
+      python manage.py collectstatic --noinput &&
+      python manage.py ensure_initial_admin &&
+      gunicorn smartenglish.wsgi:application --bind 0.0.0.0:8000 --workers 3 --timeout 120 --access-logfile -"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      storage-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health/"]
+      interval: 20s
+      timeout: 5s
+      retries: 8
+    networks: [private]
+
+  worker:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DB_HOST: db
+      DB_NAME: ${POSTGRES_DB:-smartenglish}
+      DB_USER: ${POSTGRES_USER:-smartenglish}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-}
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/1
+      CELERY_RESULT_BACKEND: redis://redis:6379/2
+      MEDIA_ROOT: /data/media
+      STATIC_ROOT: /data/staticfiles
+      S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-}
+      AWS_CA_BUNDLE: /caddy/caddy/pki/authorities/local/root.crt
+    command: ["celery", "-A", "smartenglish", "worker", "--loglevel=INFO", "--concurrency=2"]
+    volumes:
+      - media_data:/data/media
+      - caddy_data:/caddy:ro
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [private]
+
+  beat:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DB_HOST: db
+      CELERY_BROKER_URL: redis://redis:6379/1
+      CELERY_RESULT_BACKEND: redis://redis:6379/2
+    command: ["celery", "-A", "smartenglish", "beat", "--loglevel=INFO"]
+    depends_on:
+      redis:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    networks: [private]
+
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "${LAN_BIND_ADDRESS:-0.0.0.0}:${HTTP_PORT:-80}:80"
+      - "${LAN_BIND_ADDRESS:-0.0.0.0}:${HTTPS_PORT:-443}:443"
+      - "${LAN_BIND_ADDRESS:-0.0.0.0}:${HTTPS_PORT:-443}:443/udp"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./index.html:/srv/index.html:ro
+      - ./app.js:/srv/app.js:ro
+      - ./styles.css:/srv/styles.css:ro
+      - ./management.css:/srv/management.css:ro
+      - ./manifest.webmanifest:/srv/manifest.webmanifest:ro
+      - ./sw.js:/srv/sw.js:ro
+      - static_data:/srv/static:ro
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [private]
+
+  db-backup:
+    build:
+      context: ./backend
+      dockerfile: backup.Dockerfile
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PGHOST: db
+      PGPORT: 5432
+      PGDATABASE: ${POSTGRES_DB:-smartenglish}
+      PGUSER: ${POSTGRES_USER:-smartenglish}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-change-me}
+      BACKUP_ENCRYPTION_PASSPHRASE: ${BACKUP_ENCRYPTION_PASSPHRASE:-}
+      TZ: Asia/Tashkent
+    volumes:
+      - ./data/backups/postgres:/backups
+      - ./backend/scripts/db_backup_loop.sh:/usr/local/bin/db_backup_loop.sh:ro
+    entrypoint: ["/bin/sh", "/usr/local/bin/db_backup_loop.sh"]
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [private]
+
+networks:
+  private:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  redis_data:
+  minio_data:
+  media_data:
+  static_data:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,109 @@
+from django.urls import reverse
+from rest_framework.test import APITestCase
+from rest_framework import status
+
+from .models import (Assessment, AssessmentQuestion, Attempt, Course, DeviceSession,
+                    Enrollment, Module, Question, Recommendation, Track, User)
+
+class AuthAndRoleTests(APITestCase):
+    def setUp(self):
+        self.student=User.objects.create_user(username='student.one',password='Correct-Horse-Battery-01',role=User.Role.STUDENT)
+        self.admin=User.objects.create_user(username='academy.admin',password='Correct-Horse-Battery-02',role=User.Role.ADMIN)
+        self.super_admin=User.objects.create_user(username='root.admin',password='Correct-Horse-Battery-03',role=User.Role.SUPER_ADMIN)
+
+    def login(self,username,password):
+        return self.client.post('/api/auth/token/',{'username':username,'password':password},format='json')
+
+    def test_only_two_device_sessions_are_allowed_and_logout_revokes(self):
+        first=self.login('student.one','Correct-Horse-Battery-01')
+        second=self.login('student.one','Correct-Horse-Battery-01')
+        third=self.login('student.one','Correct-Horse-Battery-01')
+        self.assertEqual(first.status_code,status.HTTP_200_OK)
+        self.assertEqual(second.status_code,status.HTTP_200_OK)
+        self.assertEqual(third.status_code,status.HTTP_401_UNAUTHORIZED)
+        self.client.credentials(HTTP_AUTHORIZATION='Bearer '+first.data['access'])
+        me=self.client.get('/api/me/')
+        self.assertEqual(me.status_code,status.HTTP_200_OK)
+        logout=self.client.post('/api/auth/logout/',{'refresh':first.data['refresh']},format='json')
+        self.assertEqual(logout.status_code,status.HTTP_200_OK)
+        self.assertEqual(self.client.get('/api/me/').status_code,status.HTTP_401_UNAUTHORIZED)
+
+    def test_refresh_rotation_keeps_the_device_session_bound(self):
+        login=self.login('student.one','Correct-Horse-Battery-01')
+        refreshed=self.client.post('/api/auth/refresh/',{'refresh':login.data['refresh']},format='json')
+        self.assertEqual(refreshed.status_code,status.HTTP_200_OK)
+        self.assertIn('refresh',refreshed.data)
+        self.client.credentials(HTTP_AUTHORIZATION='Bearer '+refreshed.data['access'])
+        self.assertEqual(self.client.get('/api/me/').status_code,status.HTTP_200_OK)
+        old_refresh=self.client.post('/api/auth/refresh/',{'refresh':login.data['refresh']},format='json')
+        self.assertEqual(old_refresh.status_code,status.HTTP_401_UNAUTHORIZED)
+
+    def test_user_creation_is_admin_provisioned_and_role_protected(self):
+        self.client.force_authenticate(self.student)
+        blocked=self.client.post('/api/users/',{'username':'self.signup','password':'Long-Enough-Pass-123','role':'student'},format='json')
+        self.assertEqual(blocked.status_code,status.HTTP_403_FORBIDDEN)
+        self.client.force_authenticate(self.admin)
+        created=self.client.post('/api/users/',{'username':'invited.user','password':'Long-Enough-Pass-123','role':'student','first_name':'Invited'},format='json')
+        self.assertEqual(created.status_code,status.HTTP_201_CREATED)
+        denied_role=self.client.post('/api/users/',{'username':'bad.admin','password':'Long-Enough-Pass-123','role':'super_admin'},format='json')
+        self.assertEqual(denied_role.status_code,status.HTTP_403_FORBIDDEN)
+        self.client.force_authenticate(self.super_admin)
+        allowed_role=self.client.post('/api/users/',{'username':'new.admin','password':'Long-Enough-Pass-123','role':'admin'},format='json')
+        self.assertEqual(allowed_role.status_code,status.HTTP_201_CREATED)
+
+class AssessmentWorkflowTests(APITestCase):
+    def setUp(self):
+        self.student=User.objects.create_user(username='learner',password='Learner-Password-01',role=User.Role.STUDENT)
+        self.track=Track.objects.create(slug='ielts-academic',kind=Track.Kind.IELTS_ACADEMIC,title={'uz':'IELTS Academic','en':'IELTS Academic'})
+        Enrollment.objects.create(user=self.student,track=self.track,is_primary=True)
+        self.assessment=Assessment.objects.create(track=self.track,title={'uz':'Diagnostika'},kind=Assessment.Kind.PRACTICE,published=True,band_cut_scores={'0':'1.0','50':'5.0','80':'7.0'},max_attempts=2)
+        self.q1=Question.objects.create(skill='reading',question_type=Question.Type.SINGLE,prompt={'en':'Choose'},options=[{'id':'A','label':'Alpha'},{'id':'B','label':'Beta'}],answer_key={'value':'B'},weakness_tags=['matching'],is_approved=True)
+        self.q2=Question.objects.create(skill='reading',question_type=Question.Type.TFG,prompt={'en':'True or false'},answer_key={'value':'TRUE'},weakness_tags=['true_false_ng'],is_approved=True)
+        AssessmentQuestion.objects.create(assessment=self.assessment,question=self.q1,order=1)
+        AssessmentQuestion.objects.create(assessment=self.assessment,question=self.q2,order=2)
+        self.client.force_authenticate(self.student)
+
+    def test_question_answer_key_is_not_returned_and_attempt_autosaves_scores(self):
+        started=self.client.post(f'/api/assessments/{self.assessment.id}/start/',{},format='json')
+        self.assertEqual(started.status_code,status.HTTP_201_CREATED)
+        self.assertEqual(len(started.data['questions']),2)
+        for question in started.data['questions']:
+            self.assertNotIn('answer_key',question)
+        attempt_id=started.data['attempt']['id']
+        saved=self.client.post(f'/api/attempts/{attempt_id}/save_answer/',{'question_id':self.q1.id,'response':{'value':'B'}},format='json')
+        self.assertEqual(saved.status_code,status.HTTP_200_OK)
+        self.client.post(f'/api/attempts/{attempt_id}/save_answer/',{'question_id':self.q2.id,'response':{'value':'FALSE'}},format='json')
+        result=self.client.post(f'/api/attempts/{attempt_id}/submit/',{},format='json')
+        self.assertEqual(result.status_code,status.HTTP_200_OK)
+        self.assertEqual(result.data['score'],'1.00')
+        self.assertEqual(result.data['status'],'submitted')
+        answer_result=next(item for item in result.data['answers'] if item['question_id']==self.q1.id)
+        self.assertEqual(answer_result['correct_answer'],{'value':'B'})
+        self.assertEqual(answer_result['is_correct'],True)
+        self.assertTrue(Recommendation.objects.filter(user=self.student,skill='reading',status='open').exists())
+        self.assertEqual(self.client.post(f'/api/attempts/{attempt_id}/submit/',{},format='json').status_code,status.HTTP_400_BAD_REQUEST)
+
+    def test_student_only_sees_published_enrolled_courses(self):
+        published=Course.objects.create(track=self.track,slug='published',title={'en':'Published'},status=Course.Status.PUBLISHED)
+        Course.objects.create(track=self.track,slug='draft',title={'en':'Draft'},status=Course.Status.DRAFT)
+        response=self.client.get('/api/courses/')
+        self.assertEqual(response.status_code,status.HTTP_200_OK)
+        ids=[item['id'] for item in response.data['results']]
+        self.assertEqual(ids,[published.id])
+
+    def test_student_cannot_create_enrollment_or_edit_published_question(self):
+        enrollment=self.client.post('/api/enrollments/',{'track':self.track.id,'is_primary':True},format='json')
+        self.assertEqual(enrollment.status_code,status.HTTP_403_FORBIDDEN)
+        teacher=User.objects.create_user(username='teacher.one',password='Teacher-Password-01',role=User.Role.TEACHER)
+        self.client.force_authenticate(teacher)
+        blocked=self.client.patch(f'/api/question-bank/{self.q1.id}/',{'prompt':{'en':'Tampered'}},format='json')
+        self.assertEqual(blocked.status_code,status.HTTP_404_NOT_FOUND)
+
+    def test_student_can_save_progress_for_an_enrolled_published_lesson(self):
+        course=Course.objects.create(track=self.track,slug='progress-course',title={'en':'Progress'},status=Course.Status.PUBLISHED)
+        module=Module.objects.create(course=course,title={'en':'Reading'})
+        from .models import Lesson
+        lesson=Lesson.objects.create(module=module,title={'en':'Reading lesson'},is_published=True)
+        response=self.client.post(f'/api/lessons/{lesson.id}/progress/',{'video_percent':45,'last_position_seconds':90},format='json')
+        self.assertEqual(response.status_code,status.HTTP_200_OK)
+        self.assertEqual(response.data['video_percent'],45)

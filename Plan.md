@@ -7,7 +7,7 @@
 
 ### Bajarilish holati — birinchi iteratsiya (2026-12-10)
 
-- **UI/UX:** yengilroq, o‘qilishi oson design-system qatlam qo‘shildi; mobil navigatsiyada backdrop, `aria-expanded`, keyboard focus/escape va skip-to-content yaxshilandi. Bu hali prototip/usability testdan o‘tmagan, shuning uchun foydalanuvchi tasdig‘i deb hisoblanmaydi.
+- **UI/UX:** yengilroq, o‘qilishi oson design-system qatlam qo‘shildi; mobil navigatsiyada backdrop, `aria-expanded`, keyboard focus/escape va skip-to-content yaxshilandi; auth holati aniqlanguncha boot/loading holati ko‘rsatiladi, live account’da demo ma’lumotning qisqa muddat ko‘rinishi to‘sildi. Sidebar’dagi uydirma kurs soni/streak olib tashlandi. Bu hali prototip/usability testdan o‘tmagan, shuning uchun foydalanuvchi tasdig‘i deb hisoblanmaydi.
 - **Xavfsizlik:** `/api/me/` endi profil maydonlarining aniq allowlist’i va til validatsiyasidan foydalanadi; parolni admin reset qilganda foydalanuvchining aktiv device session’lari bekor qilinadi; speaking upload’da hajm/kengaytma bilan birga asosiy audio signature ham tekshiriladi. Regression testlar qo‘shildi.
 - **Transport/so‘rov hajmi:** Caddy’da request body chegarasi va SPA uchun CSP siyosati qo‘shildi; admin/API docs CSP istisnosida qoldi. Caddy/Docker ushbu muhitda yo‘q, shu sabab konfiguratsiya hali real container’da tekshirilmagan.
 - **Avtomatlashtirish:** PostgreSQL 16 xizmatida backend suite, migratsiya/schema checks va frontend/config tekshiruvlari uchun GitHub Actions workflow qo‘shildi. Workflow push’dan keyin masofadagi CI’da muvaffaqiyatli o‘tmaguncha PostgreSQL’da tasdiqlandi deb hisoblanmaydi.

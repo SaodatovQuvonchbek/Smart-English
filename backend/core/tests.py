@@ -1,6 +1,7 @@
 from django.urls import reverse
 from rest_framework.test import APITestCase
 from datetime import timedelta
+from decimal import Decimal
 from django.utils import timezone
 from rest_framework import status
 
@@ -103,6 +104,25 @@ class AssessmentWorkflowTests(APITestCase):
         self.client.force_authenticate(teacher)
         blocked=self.client.patch(f'/api/question-bank/{self.q1.id}/',{'prompt':{'en':'Tampered'}},format='json')
         self.assertEqual(blocked.status_code,status.HTTP_404_NOT_FOUND)
+
+    def test_course_grades_are_scoped_and_percentage_is_normalized(self):
+        course=Course.objects.create(track=self.track,slug='scorebook-course',title={'uz':'IELTS kursi'},status=Course.Status.PUBLISHED)
+        self.assessment.course=course;self.assessment.save(update_fields=['course'])
+        Attempt.objects.create(user=self.student,assessment=self.assessment,status=Attempt.Status.SUBMITTED,score=Decimal('1'),band_score=Decimal('5.0'),submitted_at=timezone.now())
+        other=User.objects.create_user(username='other.learner',password='Other-Learner-Password-01',role=User.Role.STUDENT)
+        Enrollment.objects.create(user=other,track=self.track)
+        Attempt.objects.create(user=other,assessment=self.assessment,status=Attempt.Status.SUBMITTED,score=Decimal('2'),band_score=Decimal('7.0'),submitted_at=timezone.now())
+        response=self.client.get(f'/api/courses/{course.id}/grades/')
+        self.assertEqual(response.status_code,status.HTTP_200_OK)
+        self.assertEqual(response.data['summary']['learner_count'],1)
+        self.assertEqual(response.data['learners'][0]['student_id'],self.student.id)
+        self.assertEqual(response.data['learners'][0]['grades'][0]['percentage'],'50.00')
+        teacher=User.objects.create_user(username='score.teacher',password='Score-Teacher-Password-01',role=User.Role.TEACHER)
+        group=StudyGroup.objects.create(name='Score group',track=self.track,teacher=teacher);group.students.add(self.student)
+        self.client.force_authenticate(teacher)
+        teacher_report=self.client.get(f'/api/courses/{course.id}/grades/')
+        self.assertEqual(teacher_report.status_code,status.HTTP_200_OK)
+        self.assertEqual([row['student_id'] for row in teacher_report.data['learners']],[self.student.id])
 
     def test_live_session_checkin_is_self_only_and_idempotent(self):
         teacher=User.objects.create_user(username='session.teacher',password='Teacher-Session-01',role=User.Role.TEACHER)

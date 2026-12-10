@@ -8,7 +8,7 @@ Smart English is being built against the supplied technical assignment. The repo
 - Responsive student dashboard, learning plan, course catalogue, analytics, vocabulary, mock-practice and live-class screens.
 - Uzbek, Russian and English interface selector.
 - Demo learner interactions remain available when signed out; authenticated accounts use institution-issued login and server-side roles rather than the demo role switcher.
-- Authenticated dashboard, course catalogue, analytics, timed mock start/resume, section navigation, autosave with session-scoped offline queue, Writing/Speaking submissions, teacher grading, admin user/course provisioning and live-session pages call the API. Unavailable features display a boundary notice instead of presenting demo values as real.
+- Authenticated dashboard, course catalogue, course-scoped gradebook, analytics, timed mock start/resume, section navigation, autosave with session-scoped offline queue, Writing/Speaking submissions, teacher grading, admin user/course provisioning and live-session pages call the API. Course grades are scoped to the learner, a teacher’s assigned groups, or an administrator; score reports show points, percentage, IELTS band and CEFR where available. Unavailable features display a boundary notice instead of presenting demo values as real.
 - Django debug mode serves the PWA and API from one origin for local end-to-end testing; production uses the same-origin Caddy route.
 
 ### Backend foundation (`backend/`)

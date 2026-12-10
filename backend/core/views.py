@@ -5,7 +5,7 @@ from decimal import Decimal, ROUND_HALF_UP
 import random
 
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Count, Q, Sum
 from django.utils import timezone
 from rest_framework import filters, status, viewsets
 from rest_framework.decorators import action
@@ -166,6 +166,35 @@ class CourseViewSet(AuditMixin,viewsets.ModelViewSet):
         if obj.status==Course.Status.PUBLISHED and not obj.published_at:
             obj.published_at=timezone.now();obj.save(update_fields=['published_at'])
         self.audit(self.request,'course.updated',obj);self.save_version(self.request,obj)
+    @action(detail=True,methods=['get'],permission_classes=[IsAuthenticated])
+    def grades(self,request,pk=None):
+        course=self.get_object();user=request.user
+        if user.role in ('admin','super_admin') or user.is_superuser:
+            learner_ids=Enrollment.objects.filter(track=course.track).values_list('user_id',flat=True)
+        elif user.role=='teacher':
+            learner_ids=course.track.groups.filter(teacher=user).values_list('students__id',flat=True)
+        else:
+            if not user.enrollments.filter(track=course.track).exists():raise PermissionDenied('Bu kurs bo‘yicha natijalarni ko‘rishga ruxsatingiz yo‘q.')
+            learner_ids=[user.id]
+        assessments=list(Assessment.objects.filter(Q(course=course)|Q(completion_lessons__module__course=course)).distinct())
+        assessment_ids=[item.id for item in assessments]
+        assessment_max=dict(AssessmentQuestion.objects.filter(assessment_id__in=assessment_ids).exclude(question__question_type__in=[Question.Type.ESSAY,Question.Type.SPEAKING]).values('assessment_id').annotate(max_score=Sum('question__points')).values_list('assessment_id','max_score'))
+        attempts=Attempt.objects.filter(user_id__in=learner_ids,assessment_id__in=assessment_ids,status__in=[Attempt.Status.SUBMITTED,Attempt.Status.GRADED,Attempt.Status.EXPIRED]).select_related('assessment','user').order_by('user__last_name','user__first_name','assessment__created_at','submitted_at','id')
+        learners=User.objects.filter(id__in=learner_ids).order_by('last_name','first_name','username')
+        rows={learner.id:{'student_id':learner.id,'student_name':(f'{learner.first_name} {learner.last_name}'.strip() or learner.username),'username':learner.username,'grades':[]} for learner in learners}
+        for attempt in attempts:
+            student=rows.setdefault(attempt.user_id,{'student_id':attempt.user_id,'student_name':(f'{attempt.user.first_name} {attempt.user.last_name}'.strip() or attempt.user.username),'username':attempt.user.username,'grades':[]})
+            max_score=assessment_max.get(attempt.assessment_id,Decimal('0'))
+            percentage=(attempt.score/max_score*100).quantize(Decimal('0.01'),rounding=ROUND_HALF_UP) if attempt.score is not None and max_score else None
+            student['grades'].append({'attempt_id':attempt.id,'assessment_id':attempt.assessment_id,'assessment_title':attempt.assessment.title,'kind':attempt.assessment.kind,'status':attempt.status,'score':str(attempt.score) if attempt.score is not None else None,'max_score':str(max_score) if max_score else None,'percentage':str(percentage) if percentage is not None else None,'band_score':str(attempt.band_score) if attempt.band_score is not None else None,'cefr_level':attempt.cefr_level or None,'submitted_at':attempt.submitted_at.isoformat() if attempt.submitted_at else None})
+        if user.role=='student':
+            student=rows.get(user.id,{'student_id':user.id,'student_name':user.get_full_name() or user.username,'username':user.username,'grades':[]})
+            rows=[student]
+        else:
+            rows=sorted(rows.values(),key=lambda item:(item['student_name'].casefold(),item['username'].casefold()))
+        scored=[Decimal(item['percentage']) for student in rows for item in student['grades'] if item['percentage'] is not None]
+        average=(sum(scored)/len(scored)).quantize(Decimal('0.01'),rounding=ROUND_HALF_UP) if scored else None
+        return Response({'course':{'id':course.id,'title':course.title,'track_id':course.track_id,'track_title':course.track.title},'learners':rows,'summary':{'learner_count':len(rows),'attempt_count':sum(len(item['grades']) for item in rows),'average_score':str(average) if average is not None else None}})
 
 class ModuleViewSet(viewsets.ModelViewSet):
     serializer_class=ModuleSerializer

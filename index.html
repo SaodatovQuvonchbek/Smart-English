@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101b2d">
+  <meta name="description" content="Smart English — IELTS va CEFR imtihonlariga shaxsiy o‘quv yo‘li bilan tayyorlaning.">
+  <title>Smart English — Shaxsiy kabinet</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="management.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#dashboard" aria-label="Smart English bosh sahifa">
+        <span class="brand-mark"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M8 8h24v5H13v5h16v5H13v5h19v5H8z"/><path d="M26 7v26" class="mark-cut"/></svg></span>
+        <span class="brand-copy"><b>smart<span>english</span></b><small>LEARN WITH PURPOSE</small></span>
+      </a>
+      <div class="workspace"><span class="workspace-icon">S</span><span><b>Smart Academy</b><small>O‘quvchi kabineti</small></span><span class="chevron">⌄</span></div>
+      <div class="nav-label" data-i18n="study">O‘QISH</div>
+      <nav class="main-nav" aria-label="Asosiy navigatsiya">
+        <button class="nav-item active" data-page="dashboard"><span class="nav-icon">◫</span><span data-i18n="dashboard">Bosh sahifa</span></button>
+        <button class="nav-item" data-page="courses"><span class="nav-icon">▤</span><span data-i18n="courses">Kurslarim</span><span class="nav-count">3</span></button>
+        <button class="nav-item" data-page="plan"><span class="nav-icon">☷</span><span data-i18n="myplan">O‘quv rejam</span></button>
+        <button class="nav-item" data-page="mock"><span class="nav-icon">◷</span><span data-i18n="mock">Mock imtihon</span><span class="nav-dot"></span></button>
+        <button class="nav-item" data-page="analytics"><span class="nav-icon">⌁</span><span data-i18n="analytics">Natijalarim</span></button>
+      </nav>
+      <div class="nav-label resources-label" data-i18n="resources">RESURSLAR</div>
+      <nav class="main-nav" aria-label="Resurslar">
+        <button class="nav-item" data-page="vocabulary"><span class="nav-icon">Aa</span><span data-i18n="vocabulary">Lug‘at daftari</span></button>
+        <button class="nav-item" data-page="live"><span class="nav-icon">◉</span><span data-i18n="live">Jonli darslar</span></button>
+      </nav>
+      <div class="nav-label staff-nav-label" id="staffNavLabel" data-i18n="institution" hidden>MUASSASA</div>
+      <nav class="main-nav staff-nav" id="staffNav" aria-label="O‘qituvchi va admin paneli" hidden>
+        <button class="nav-item" data-page="teacher"><span class="nav-icon">◉</span><span data-i18n="teacherPanel">O‘qituvchi paneli</span></button>
+        <button class="nav-item" data-page="admin"><span class="nav-icon">▦</span><span data-i18n="adminPanel">Admin boshqaruvi</span></button>
+        <button class="nav-item" data-page="users"><span class="nav-icon">♧</span><span data-i18n="userManagement">Foydalanuvchilar</span></button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="streak-card"><div class="streak-top"><span class="flame">♨</span><span data-i18n="streak">Kunlik faollik</span><span class="streak-days">7 kun</span></div><div class="streak-week"><i class="done">D</i><i class="done">S</i><i class="done">C</i><i class="done">P</i><i class="done">J</i><i class="done">S</i><i class="today">Y</i></div><small data-i18n="streakHint">Ajoyib! Ketma-ketlikni davom ettiring.</small></div>
+        <button class="help-link" id="helpBtn"><span>ⓘ</span><span data-i18n="help">Yordam markazi</span><span class="help-arrow">↗</span></button>
+        <div class="sidebar-profile"><div class="avatar avatar-small">AK</div><div class="profile-meta"><b>Aziz Karimov</b><small data-i18n="learner">O‘quvchi</small></div><button class="more-btn" aria-label="Profil sozlamalari">•••</button></div>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <button class="mobile-menu" id="mobileMenu" aria-label="Menyuni ochish">☰</button>
+        <div class="breadcrumbs"><span data-i18n="workspace">Shaxsiy kabinet</span><span class="crumb-slash">/</span><b id="crumbCurrent" data-i18n="dashboard">Bosh sahifa</b></div>
+        <div class="top-actions">
+          <button class="track-select" id="trackSelect" aria-label="Yo‘nalishni tanlash"><span class="track-mini">IELTS</span><span>IELTS Academic</span><span class="chevron">⌄</span></button>
+          <div class="language-wrap"><button class="lang-button" id="langButton" aria-label="Tilni tanlash">UZ <span>⌄</span></button><div class="lang-menu hidden" id="langMenu"><button data-lang="uz">🇺🇿 O‘zbekcha</button><button data-lang="ru">🇷🇺 Русский</button><button data-lang="en">🇬🇧 English</button></div></div>
+          <button class="icon-button notification-btn" id="notificationBtn" aria-label="Bildirishnomalar"><svg viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><i></i></button>
+          <button class="avatar avatar-top" id="profileBtn" aria-label="Profil">AK</button>
+        </div>
+      </header>
+
+      <div class="content-wrap" id="contentWrap">
+        <section class="welcome-row">
+          <div><div class="eyebrow"><span class="eyebrow-dot"></span><span data-i18n="yourJourney">SIZNING O‘QUV YO‘LINGIZ</span></div><h1><span data-i18n="hello">Assalomu alaykum,</span> Aziz <span class="wave">✦</span></h1><p class="welcome-sub" data-i18n="welcomeSub">Maqsadingizga yana bir qadam yaqinlashdingiz. Bugun kichik yutuq — ertaga katta natija.</p></div>
+          <div class="exam-countdown"><div class="count-icon">◷</div><div><small data-i18n="examDate">IMTIHONGACHA</small><b><strong>42</strong> <span data-i18n="daysLeft">kun qoldi</span></b><span class="exam-date">2027-yil 21-yanvar</span></div><span class="count-arrow">↗</span></div>
+        </section>
+
+        <section class="stats-grid" aria-label="O‘quv statistikasi">
+          <article class="stat-card progress-stat"><div class="stat-heading"><span data-i18n="overallProgress">Umumiy progress</span><span class="stat-icon lilac">↗</span></div><div class="stat-value">68<span class="stat-unit">%</span><span class="stat-change positive">↑ 8%</span></div><div class="progress-track"><span style="width:68%"></span></div><div class="stat-foot"><span data-i18n="completedLessons">Tugatilgan darslar</span><b>34 <small>/ 50</small></b></div></article>
+          <article class="stat-card score-stat"><div class="stat-heading"><span data-i18n="estimatedBand">Taxminiy IELTS band</span><span class="stat-icon mint">✳</span></div><div class="stat-value">6.5<span class="stat-change positive">↑ 0.5</span></div><div class="score-scale"><span>0</span><div class="score-track"><i style="left:72%"></i></div><span>9.0</span></div><div class="stat-foot"><span data-i18n="targetScore">Maqsad: Band 7.5</span><b class="target-gap" data-i18n="oneBand">1.0 band qoldi</b></div></article>
+          <article class="stat-card study-stat"><div class="stat-heading"><span data-i18n="studyTime">O‘qish vaqti</span><span class="stat-icon peach">◷</span></div><div class="stat-value">24<span class="stat-unit">s</span> 35<span class="stat-unit">d</span><span class="stat-change positive">↑ 12%</span></div><div class="mini-bars" aria-label="Haftalik o‘qish vaqti"><i style="height:34%"></i><i style="height:57%"></i><i style="height:46%"></i><i style="height:78%"></i><i style="height:54%"></i><i style="height:92%"></i><i class="bar-today" style="height:70%"></i></div><div class="stat-foot"><span data-i18n="thisWeek">Shu hafta</span><b>+2s 40d</b></div></article>
+        </section>
+
+        <section class="dashboard-grid">
+          <div class="left-column">
+            <article class="panel skills-panel">
+              <div class="panel-head"><div><h2 data-i18n="skillsProfile">Ko‘nikmalar profili</h2><p data-i18n="skillsSub">Oxirgi diagnostika · 12-may, 2026</p></div><button class="subtle-button" data-page-link="analytics" data-i18n="viewDetails">Batafsil <span>↗</span></button></div>
+              <div class="skills-content"><div class="radar-wrap"><svg class="radar" viewBox="0 0 220 190" role="img" aria-label="Ko‘nikmalar diagrammasi"><polygon class="radar-grid" points="110,15 192,62 192,128 110,175 28,128 28,62"/><polygon class="radar-inner" points="110,40 170,74 170,116 110,150 50,116 50,74"/><polygon class="radar-inner" points="110,65 148,84 148,106 110,128 72,106 72,84"/><line x1="110" y1="95" x2="110" y2="15"/><line x1="110" y1="95" x2="192" y2="62"/><line x1="110" y1="95" x2="192" y2="128"/><line x1="110" y1="95" x2="110" y2="175"/><line x1="110" y1="95" x2="28" y2="128"/><line x1="110" y1="95" x2="28" y2="62"/><polygon class="radar-data" points="110,35 158,75 173,120 110,145 65,113 61,75"/><circle cx="110" cy="35" r="4"/><circle cx="158" cy="75" r="4"/><circle cx="173" cy="120" r="4"/><circle cx="110" cy="145" r="4"/><circle cx="65" cy="113" r="4"/><circle cx="61" cy="75" r="4"/></svg><span class="radar-label label-listening">Listening</span><span class="radar-label label-reading">Reading</span><span class="radar-label label-writing">Writing</span><span class="radar-label label-speaking">Speaking</span></div>
+                <div class="skill-list"><div class="skill-row"><span class="skill-emoji listen">♫</span><div class="skill-name"><b>Listening</b><small data-i18n="skillStrong">Kuchli tomon</small></div><div class="skill-progress"><div><i style="width:78%"></i></div><small>7.0</small></div><span class="skill-trend up">↗</span></div><div class="skill-row"><span class="skill-emoji read">▤</span><div class="skill-name"><b>Reading</b><small data-i18n="skillImprove">Yaxshilanmoqda</small></div><div class="skill-progress"><div><i style="width:72%"></i></div><small>6.5</small></div><span class="skill-trend up">↗</span></div><div class="skill-row"><span class="skill-emoji write">✎</span><div class="skill-name"><b>Writing</b><small data-i18n="focusArea">E’tibor kerak</small></div><div class="skill-progress"><div><i class="weak" style="width:56%"></i></div><small>5.5</small></div><span class="skill-trend down">↗</span></div><div class="skill-row"><span class="skill-emoji speak">◉</span><div class="skill-name"><b>Speaking</b><small data-i18n="skillImprove">Yaxshilanmoqda</small></div><div class="skill-progress"><div><i style="width:68%"></i></div><small>6.0</small></div><span class="skill-trend up">↗</span></div></div></div>
+            </article>
+
+            <article class="panel plan-panel"><div class="panel-head"><div><h2 data-i18n="todayPlan">Bugungi reja</h2><p data-i18n="todayDate">Dushanba, 11-may</p></div><button class="subtle-button" data-page-link="plan" data-i18n="allTasks">Barcha vazifalar <span>↗</span></button></div><div class="plan-list" id="planList"><div class="plan-item completed"><button class="task-check" aria-label="Vazifani bajarildi deb belgilash">✓</button><span class="task-type video-type">▶</span><div class="task-info"><b data-i18n="planListening">Listening: Section 3 strategiyalari</b><small>Video dars <span>·</span> 18 daqiqa</small></div><span class="task-status" data-i18n="done">Bajarildi</span><button class="task-more" aria-label="Ko‘proq">•••</button></div><div class="plan-item"><button class="task-check" aria-label="Vazifani bajarildi deb belgilash"></button><span class="task-type exercise-type">✎</span><div class="task-info"><b data-i18n="planWriting">Writing Task 2: Opinion essay</b><small data-i18n="writingTask">Amaliy mashq <span>·</span> 25 daqiqa</small></div><button class="start-task" data-action="writing" data-i18n="start">Boshlash <span>→</span></button><button class="task-more" aria-label="Ko‘proq">•••</button></div><div class="plan-item"><button class="task-check" aria-label="Vazifani bajarildi deb belgilash"></button><span class="task-type vocab-type">Aa</span><div class="task-info"><b data-i18n="planVocab">Academic vocabulary — 12 ta so‘z</b><small data-i18n="reviewWords">Takrorlash <span>·</span> 8 daqiqa</small></div><button class="start-task" data-action="vocabulary" data-i18n="start">Boshlash <span>→</span></button><button class="task-more" aria-label="Ko‘proq">•••</button></div></div><div class="plan-footer"><span class="plan-check-icon">✓</span><span data-i18n="tasksDone">Bugungi 3 vazifadan 1 tasi bajarildi</span><div class="tiny-progress"><i style="width:33%"></i></div><b>33%</b></div></article>
+          </div>
+          <div class="right-column">
+            <article class="focus-card"><div class="focus-top"><span class="focus-pill"><i></i><span data-i18n="smartRecommendation">SMART TAVSIYA</span></span><span class="sparkle">✦</span></div><div class="focus-illustration"><div class="focus-orbit orbit-one"></div><div class="focus-orbit orbit-two"></div><div class="focus-book">✎</div><span class="float-dot dot-a">✦</span><span class="float-dot dot-b">✧</span></div><h2 data-i18n="focusTitle">Writing’ga e’tibor<br>qaratish vaqti!</h2><p data-i18n="focusDesc">So‘nggi testda “Coherence & Cohesion” bo‘yicha natijangiz 54%. Shu dars aynan shu ko‘nikmani mustahkamlaydi.</p><div class="focus-tags"><span>Writing</span><span>Task 2</span><span>15 min</span></div><button class="focus-button" data-action="recommended"><span data-i18n="openLesson">Tavsiya etilgan darsni ochish</span><span>→</span></button><div class="focus-reason"><span>✦</span><span data-i18n="basedOn">Tahlilingiz asosida shaxsiy tavsiya</span></div></article>
+            <article class="panel mock-card"><div class="mock-icon">◷</div><div class="mock-copy"><span class="mock-label" data-i18n="mockReady">SIZNI KUTMOQDA</span><h3 data-i18n="mockTitle">To‘liq IELTS Mock</h3><p data-i18n="mockDesc">Haqiqiy imtihon formatida o‘zingizni sinab ko‘ring.</p></div><div class="mock-details"><span>⌛ 2 soat 45 daqiqa</span><span>◉ 4 ko‘nikma</span></div><button class="mock-link" data-page-link="mock"><span data-i18n="prepareMock">Tayyorlanish</span><span>→</span></button></article>
+          </div>
+        </section>
+        <section class="bottom-grid"><article class="panel live-card"><div class="live-title-icon">◉</div><div class="live-copy"><span class="live-kicker" data-i18n="nextLive">KEYINGI JONLI DARS</span><h3>IELTS Speaking Club: Travel & Culture</h3><p>Mentor: <b>Malika Rahimova</b> <span>·</span> Bugun, 18:30</p></div><div class="live-count"><span data-i18n="startsIn">Boshlanishiga</span><b>02<span>:</span>14<span>:</span>36</b></div><button class="join-button" data-page-link="live" data-i18n="viewClass">Darsni ko‘rish <span>↗</span></button></article><article class="panel words-card"><div class="words-heading"><div><span class="words-kicker" data-i18n="wordOfDay">KUN SO‘ZI</span><h3>resilient <button class="sound-btn" aria-label="Talaffuzni eshitish">◖))</button></h3></div><span class="word-level">B2</span></div><div class="pronunciation">/rɪˈzɪliənt/ <span>adjective</span></div><p>“She remained <b>resilient</b> despite the challenges.”</p><div class="word-bottom"><span data-i18n="wordMeaning">qiyinchiliklardan tez tiklanadigan</span><button class="save-word" id="saveWord" aria-label="So‘zni saqlash">＋</button></div></article></section>
+        <footer class="page-footer"><span>© 2026 Smart English</span><span data-i18n="footerOffline">Ta’lim muassasangiz uchun yaratilgan · Oflayn rejim qo‘llab-quvvatlanadi</span><span>v1.0.0</span></footer>
+      </div>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="modal-backdrop hidden" id="modalBackdrop"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><button class="modal-close" id="modalClose" aria-label="Yopish">×</button><div class="modal-icon" id="modalIcon">✦</div><p class="modal-eyebrow" id="modalEyebrow">SMART ENGLISH</p><h2 id="modalTitle">Darsga tayyormisiz?</h2><p id="modalText">Bu demo platforma. Tanlangan mashqni boshlashga tayyormisiz?</p><div class="modal-meta" id="modalMeta"></div><div id="modalExtra"></div><div class="modal-actions"><button class="modal-secondary" id="modalCancel">Keyinroq</button><button class="modal-primary" id="modalConfirm">Boshlash <span>→</span></button></div></section></div>
+  <script src="app.js"></script>
+</body>
+</html>

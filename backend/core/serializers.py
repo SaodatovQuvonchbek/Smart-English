@@ -74,11 +74,12 @@ class ProvisionUserSerializer(serializers.ModelSerializer):
         return User.objects.create_user(**validated_data, provisioned_by=actor)
     def update(self, instance, validated_data):
         password=validated_data.pop('password',None)
-        for key,value in validated_data.items():setattr(instance,key,value)
-        if password:instance.set_password(password)
-        instance.save()
-        if password:
-            DeviceSession.objects.filter(user=instance,revoked_at__isnull=True).update(revoked_at=timezone.now())
+        with transaction.atomic():
+            for key,value in validated_data.items():setattr(instance,key,value)
+            if password:instance.set_password(password)
+            instance.save()
+            if password:
+                DeviceSession.objects.filter(user=instance,revoked_at__isnull=True).update(revoked_at=timezone.now())
         return instance
 
 class TrackSerializer(serializers.ModelSerializer):

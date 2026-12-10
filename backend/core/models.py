@@ -230,6 +230,23 @@ class Recommendation(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     closed_at = models.DateTimeField(null=True, blank=True)
 
+class VocabularyEntry(models.Model):
+    user=models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.CASCADE,related_name='vocabulary_entries')
+    word=models.CharField(max_length=120)
+    meaning=models.JSONField(default=dict,blank=True)
+    example=models.JSONField(default=dict,blank=True)
+    part_of_speech=models.CharField(max_length=32,blank=True)
+    source=models.CharField(max_length=120,blank=True)
+    interval_days=models.PositiveSmallIntegerField(default=0)
+    repetitions=models.PositiveSmallIntegerField(default=0)
+    ease_factor=models.DecimalField(max_digits=4,decimal_places=2,default=2.50)
+    due_at=models.DateTimeField(default=timezone.now,db_index=True)
+    last_reviewed_at=models.DateTimeField(null=True,blank=True)
+    created_at=models.DateTimeField(auto_now_add=True)
+    class Meta:
+        ordering=['due_at','word','id']
+        constraints=[models.UniqueConstraint(fields=['user','word'],name='unique_user_vocabulary_word')]
+
 class RecommendationRule(models.Model):
     name = models.CharField(max_length=120, unique=True)
     accuracy_threshold = models.DecimalField(max_digits=5, decimal_places=2, default=60, validators=[MinValueValidator(0),MaxValueValidator(100)])

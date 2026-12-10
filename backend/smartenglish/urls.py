@@ -9,7 +9,7 @@ from core.views import (AssessmentViewSet, AttemptViewSet, AttendanceViewSet, Co
                         EnrollmentViewSet, GroupViewSet, HealthView, LessonViewSet,
                         LiveSessionViewSet, LoginView, LogoutView, MeView, ModuleViewSet,
                         NotificationViewSet, RecommendationViewSet, RefreshView,
-                        SubmissionViewSet, TrackViewSet, UserViewSet,
+                        SubmissionViewSet, TrackViewSet, UserViewSet, VocabularyEntryViewSet,
                         QuestionViewSet, AssessmentQuestionViewSet, ContentVersionViewSet)
 
 router=DefaultRouter()
@@ -29,6 +29,7 @@ router.register('recommendations',RecommendationViewSet,basename='recommendation
 router.register('content-versions',ContentVersionViewSet,basename='content-version')
 router.register('live-sessions',LiveSessionViewSet,basename='live-session')
 router.register('attendance',AttendanceViewSet,basename='attendance')
+router.register('vocabulary',VocabularyEntryViewSet,basename='vocabulary')
 router.register('notifications',NotificationViewSet,basename='notification')
 
 urlpatterns=[
@@ -45,6 +46,6 @@ urlpatterns=[
 ]
 
 frontend_root=Path(settings.BASE_DIR).parent
-frontend_assets=('index.html','app.js','api-client.js','styles.css','management.css','api-ui.css','manifest.webmanifest','sw.js')
+frontend_assets=('index.html','app.js','api-client.js','styles.css','management.css','api-ui.css','ux-refresh.css','manifest.webmanifest','sw.js')
 urlpatterns.extend(path(asset,serve,{'path':asset,'document_root':frontend_root}) for asset in frontend_assets)
 urlpatterns.append(path('',serve,{'path':'index.html','document_root':frontend_root},name='frontend-home'))

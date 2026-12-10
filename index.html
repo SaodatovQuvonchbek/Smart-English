@@ -3,26 +3,28 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101b2d">
+  <meta name="theme-color" content="#163c39">
   <meta name="description" content="Smart English — IELTS va CEFR imtihonlariga shaxsiy o‘quv yo‘li bilan tayyorlaning.">
   <title>Smart English — Shaxsiy kabinet</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="management.css">
   <link rel="stylesheet" href="api-ui.css">
+  <link rel="stylesheet" href="ux-refresh.css">
 </head>
-<body>
+<body class="app-booting">
+  <a class="skip-link" href="#contentWrap" data-i18n="skipToContent">Asosiy kontentga o‘tish</a>
   <div class="app-shell">
     <aside class="sidebar" id="sidebar">
       <a class="brand" href="#dashboard" aria-label="Smart English bosh sahifa">
         <span class="brand-mark"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M8 8h24v5H13v5h16v5H13v5h19v5H8z"/><path d="M26 7v26" class="mark-cut"/></svg></span>
         <span class="brand-copy"><b>smart<span>english</span></b><small>LEARN WITH PURPOSE</small></span>
       </a>
-      <div class="workspace"><span class="workspace-icon">S</span><span><b>Smart Academy</b><small>O‘quvchi kabineti</small></span><span class="chevron">⌄</span></div>
+      <div class="workspace"><span class="workspace-icon">S</span><span><b data-i18n="institutionName">Ta’lim muassasasi</b><small data-i18n="learningPlatform">Ta’lim platformasi</small></span></div>
       <div class="nav-label" data-i18n="study">O‘QISH</div>
       <nav class="main-nav" aria-label="Asosiy navigatsiya">
         <button class="nav-item active" data-page="dashboard"><span class="nav-icon">◫</span><span data-i18n="dashboard">Bosh sahifa</span></button>
-        <button class="nav-item" data-page="courses"><span class="nav-icon">▤</span><span data-i18n="courses">Kurslarim</span><span class="nav-count">3</span></button>
+        <button class="nav-item" data-page="courses"><span class="nav-icon">▤</span><span data-i18n="courses">Kurslarim</span></button>
         <button class="nav-item" data-page="plan"><span class="nav-icon">☷</span><span data-i18n="myplan">O‘quv rejam</span></button>
         <button class="nav-item" data-page="mock"><span class="nav-icon">◷</span><span data-i18n="mock">Mock imtihon</span><span class="nav-dot"></span></button>
         <button class="nav-item" data-page="analytics"><span class="nav-icon">⌁</span><span data-i18n="analytics">Natijalarim</span></button>
@@ -39,15 +41,15 @@
         <button class="nav-item" data-page="users"><span class="nav-icon">♧</span><span data-i18n="userManagement">Foydalanuvchilar</span></button>
       </nav>
       <div class="sidebar-bottom">
-        <div class="streak-card"><div class="streak-top"><span class="flame">♨</span><span data-i18n="streak">Kunlik faollik</span><span class="streak-days">7 kun</span></div><div class="streak-week"><i class="done">D</i><i class="done">S</i><i class="done">C</i><i class="done">P</i><i class="done">J</i><i class="done">S</i><i class="today">Y</i></div><small data-i18n="streakHint">Ajoyib! Ketma-ketlikni davom ettiring.</small></div>
         <button class="help-link" id="helpBtn"><span>ⓘ</span><span data-i18n="help">Yordam markazi</span><span class="help-arrow">↗</span></button>
         <div class="sidebar-profile"><div class="avatar avatar-small">AK</div><div class="profile-meta"><b>Aziz Karimov</b><small data-i18n="learner">O‘quvchi</small></div><button class="more-btn" aria-label="Profil sozlamalari">•••</button></div>
       </div>
     </aside>
+    <button class="sidebar-scrim" id="sidebarScrim" type="button" aria-label="Menyuni yopish" tabindex="-1"></button>
 
     <main class="main-area">
       <header class="topbar">
-        <button class="mobile-menu" id="mobileMenu" aria-label="Menyuni ochish">☰</button>
+        <button class="mobile-menu" id="mobileMenu" aria-label="Menyuni ochish" aria-controls="sidebar" aria-expanded="false">☰</button>
         <div class="breadcrumbs"><span data-i18n="workspace">Shaxsiy kabinet</span><span class="crumb-slash">/</span><b id="crumbCurrent" data-i18n="dashboard">Bosh sahifa</b></div>
         <div class="top-actions">
           <button class="track-select" id="trackSelect" aria-label="Yo‘nalishni tanlash"><span class="track-mini">IELTS</span><span>IELTS Academic</span><span class="chevron">⌄</span></button>
@@ -57,7 +59,7 @@
         </div>
       </header>
 
-      <div class="content-wrap" id="contentWrap">
+      <div class="content-wrap" id="contentWrap" tabindex="-1">
         <section class="welcome-row">
           <div><div class="eyebrow"><span class="eyebrow-dot"></span><span data-i18n="yourJourney">SIZNING O‘QUV YO‘LINGIZ</span></div><h1><span data-i18n="hello">Assalomu alaykum,</span> Aziz <span class="wave">✦</span></h1><p class="welcome-sub" data-i18n="welcomeSub">Maqsadingizga yana bir qadam yaqinlashdingiz. Bugun kichik yutuq — ertaga katta natija.</p></div>
           <div class="exam-countdown"><div class="count-icon">◷</div><div><small data-i18n="examDate">IMTIHONGACHA</small><b><strong>42</strong> <span data-i18n="daysLeft">kun qoldi</span></b><span class="exam-date">2027-yil 21-yanvar</span></div><span class="count-arrow">↗</span></div>
@@ -89,6 +91,7 @@
       </div>
     </main>
   </div>
+  <div class="app-boot-status" role="status" aria-live="polite"><span class="boot-spinner" aria-hidden="true"></span><span data-i18n="loadingApp">Smart English yuklanmoqda…</span></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <div class="modal-backdrop hidden" id="modalBackdrop"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><button class="modal-close" id="modalClose" aria-label="Yopish">×</button><div class="modal-icon" id="modalIcon">✦</div><p class="modal-eyebrow" id="modalEyebrow">SMART ENGLISH</p><h2 id="modalTitle">Darsga tayyormisiz?</h2><p id="modalText">Bu demo platforma. Tanlangan mashqni boshlashga tayyormisiz?</p><div class="modal-meta" id="modalMeta"></div><div id="modalExtra"></div><div class="modal-actions"><button class="modal-secondary" id="modalCancel">Keyinroq</button><button class="modal-primary" id="modalConfirm">Boshlash <span>→</span></button></div></section></div>
   <script src="api-client.js"></script>

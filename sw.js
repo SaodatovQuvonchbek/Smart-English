@@ -1,5 +1,5 @@
-const CACHE_NAME = 'smart-english-shell-v4';
-const APP_SHELL = ['./', './index.html', './styles.css', './management.css', './api-ui.css', './api-client.js', './app.js', './manifest.webmanifest'];
+const CACHE_NAME = 'smart-english-shell-v5';
+const APP_SHELL = ['./', './index.html', './styles.css', './management.css', './api-ui.css', './ux-refresh.css', './api-client.js', './app.js', './manifest.webmanifest'];
 const SHELL_PATHS = new Set(APP_SHELL.map(path => new URL(path, self.location.href).pathname));
 const PRIVATE_PREFIXES = ['/api/', '/admin/', '/health/', '/media/', '/static/'];
 

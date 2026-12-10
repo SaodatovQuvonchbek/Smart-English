@@ -1,5 +1,6 @@
 from django.contrib.auth.password_validation import validate_password
 from django.db import transaction
+from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.exceptions import AuthenticationFailed, PermissionDenied
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer, TokenRefreshSerializer
@@ -8,7 +9,7 @@ from drf_spectacular.utils import extend_schema_field
 
 from .models import (Answer, Assessment, AssessmentQuestion, Attempt, Attendance, ContentVersion, Course, DeviceSession,
                      Enrollment, Lesson, LessonProgress, LiveSession, Module, Notification, Question,
-                     Recommendation, SkillProfile, StudyGroup, Submission, Track, User)
+                     Recommendation, SkillProfile, StudyGroup, Submission, Track, User, VocabularyEntry)
 
 class InstitutionTokenSerializer(TokenObtainPairSerializer):
     default_error_messages = {'no_active_account': 'Login yoki parol noto‘g‘ri, yoxud akkaunt faol emas.'}
@@ -45,6 +46,18 @@ class UserPublicSerializer(serializers.ModelSerializer):
         fields = ('id','username','first_name','last_name','email','phone','role','preferred_language','region','age_group','is_active','date_joined')
         read_only_fields = fields
 
+class UserProfileSerializer(serializers.ModelSerializer):
+    """Narrow allowlist for a user's own profile; privilege fields are never writable."""
+    class Meta:
+        model = User
+        fields = ('first_name','last_name','email','phone','preferred_language','region','age_group')
+
+    def to_internal_value(self, data):
+        unknown = set(data) - set(self.fields)
+        if unknown:
+            raise serializers.ValidationError({key: 'Bu maydonni profil sozlamalaridan o‘zgartirib bo‘lmaydi.' for key in sorted(unknown)})
+        return super().to_internal_value(data)
+
 class ProvisionUserSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, min_length=12, validators=[validate_password])
     class Meta:
@@ -61,9 +74,12 @@ class ProvisionUserSerializer(serializers.ModelSerializer):
         return User.objects.create_user(**validated_data, provisioned_by=actor)
     def update(self, instance, validated_data):
         password=validated_data.pop('password',None)
-        for key,value in validated_data.items():setattr(instance,key,value)
-        if password:instance.set_password(password)
-        instance.save()
+        with transaction.atomic():
+            for key,value in validated_data.items():setattr(instance,key,value)
+            if password:instance.set_password(password)
+            instance.save()
+            if password:
+                DeviceSession.objects.filter(user=instance,revoked_at__isnull=True).update(revoked_at=timezone.now())
         return instance
 
 class TrackSerializer(serializers.ModelSerializer):
@@ -107,7 +123,7 @@ class LessonSerializer(serializers.ModelSerializer):
         return LessonProgressSerializer(p).data if p else None
     @extend_schema_field(serializers.JSONField())
     def get_materials(self,obj):
-        return [{'id':m.id,'label':m.label,'downloadable':m.downloadable,'file':m.file.url if m.file and m.downloadable else None} for m in obj.materials.all()]
+        return [{'id':m.id,'label':m.label,'downloadable':m.downloadable,'file':m.file.url if m.file and m.downloadable else None,'external_url':m.external_url or None} for m in obj.materials.all()]
 
 class QuestionSerializer(serializers.ModelSerializer):
     class Meta: model=Question; fields='__all__'; read_only_fields=('id','created_by','is_approved','created_at')
@@ -218,7 +234,19 @@ class SubmissionSerializer(serializers.ModelSerializer):
         if kind==Submission.Kind.WRITING and not text.strip():raise serializers.ValidationError({'text_response':'Writing javobini kiriting.'})
         if kind==Submission.Kind.SPEAKING and not text.strip() and not media:raise serializers.ValidationError('Speaking uchun audio yoki matn javobi kerak.')
         if media and media.size>100*1024*1024:raise serializers.ValidationError({'audio_file':'Audio hajmi 100 MB dan oshmasligi kerak.'})
-        if media and media.name.rsplit('.',1)[-1].lower() not in {'mp3','m4a','wav','ogg','webm'}:raise serializers.ValidationError({'audio_file':'Ruxsat berilgan formatlar: mp3, m4a, wav, ogg, webm.'})
+        if media:
+            extension=media.name.rsplit('.',1)[-1].lower()
+            if extension not in {'mp3','m4a','wav','ogg','webm'}:raise serializers.ValidationError({'audio_file':'Ruxsat berilgan formatlar: mp3, m4a, wav, ogg, webm.'})
+            header=media.read(12)
+            media.seek(0)
+            signatures={
+                'wav':header.startswith(b'RIFF') and header[8:12]==b'WAVE',
+                'ogg':header.startswith(b'OggS'),
+                'webm':header.startswith(bytes.fromhex('1a45dfa3')),
+                'm4a':len(header)>=8 and header[4:8]==b'ftyp',
+                'mp3':header.startswith(b'ID3') or (len(header)>=2 and header[0]==0xff and (header[1]&0xe0)==0xe0),
+            }
+            if not signatures[extension]:raise serializers.ValidationError({'audio_file':'Fayl kengaytmasi audio tarkibiga mos emas yoki format qo‘llanmaydi.'})
         return attrs
     def create(self,validated_data):
         request=self.context['request']
@@ -240,6 +268,19 @@ class SkillProfileSerializer(serializers.ModelSerializer):
 class RecommendationSerializer(serializers.ModelSerializer):
     lesson_title=serializers.JSONField(source='lesson.title',read_only=True)
     class Meta: model=Recommendation; fields=('id','lesson','lesson_title','reason','skill','question_type','status','created_at','closed_at'); read_only_fields=('id','user','created_at','closed_at')
+
+class VocabularyEntrySerializer(serializers.ModelSerializer):
+    class Meta:
+        model=VocabularyEntry
+        fields=('id','word','meaning','example','part_of_speech','source','interval_days','repetitions','ease_factor','due_at','last_reviewed_at','created_at')
+        read_only_fields=('id','interval_days','repetitions','ease_factor','due_at','last_reviewed_at','created_at')
+    def validate_word(self,value):
+        value=value.strip()
+        request=self.context.get('request')
+        qs=VocabularyEntry.objects.filter(user=request.user,word__iexact=value) if request and request.user.is_authenticated else VocabularyEntry.objects.none()
+        if self.instance:qs=qs.exclude(pk=self.instance.pk)
+        if qs.exists():raise serializers.ValidationError('Bu so‘z lug‘at daftaringizda allaqachon bor.')
+        return value
 
 class StudyGroupSerializer(serializers.ModelSerializer):
     teacher_name=serializers.CharField(source='teacher.get_full_name',read_only=True)

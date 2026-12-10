@@ -28,8 +28,8 @@ class LessonAdmin(admin.ModelAdmin):
 
 @admin.register(Assessment)
 class AssessmentAdmin(admin.ModelAdmin):
-    list_display=('id','track','kind','duration_minutes','published','created_at')
-    list_filter=('kind','track','published')
+    list_display=('id','track','course','kind','duration_minutes','published','created_at')
+    list_filter=('kind','track','course','published')
 
 @admin.register(Question)
 class QuestionAdmin(admin.ModelAdmin):

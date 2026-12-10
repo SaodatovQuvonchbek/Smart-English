@@ -139,3 +139,9 @@ Ushbu hisobot tayyorlanayotganda mahalliy muhitda quyidagilar bajarildi:
 ## Yakuniy hukm
 
 Joriy repo — **sinov va bosqichma-bosqich ichki pilotga tayyorlanayotgan, ishlaydigan backend/funksional PWA poydevori**. Biroq dalillar uni real o‘quvchilarning muhim ma’lumotlari bilan ishlab chiqarishga qo‘yish yoki imtihon natijalarini rasmiy/yuqori-stakes baho deb ishlatish uchun hali yetarli emas. Avval P0 tekshiruvlarini bajarish, so‘ng maqsadli pilot va kuzatuv natijalariga qarab bahoni qayta ko‘rib chiqish kerak.
+
+## Keyingi iteratsiya holati (2026-12-10)
+
+Dastlabki auditdan keyin dizayn qatlamini yangilash uchun alohida responsive `ux-refresh.css`, skip-to-content va mobil menyu uchun klaviatura/fokus boshqaruvi qo‘shildi. API profil PATCH’i endi ruxsat etilgan maydonlarni aniq validatsiya qiladi; parol admin tomonidan almashtirilganda faol qurilma sessiyalari bekor qilinadi. Caddy’da request body chegarasi va SPA sahifasiga CSP qo‘shildi. PostgreSQL 16 test xizmati bilan CI workflow ham kiritildi.
+
+Bu o‘zgarishlar uchun mahalliy tekshiruvda **21/21 test** o‘tdi, Django check, migratsiya drift, OpenAPI validatsiyasi, production deploy check, JS/Python syntax va Compose/workflow YAML parse muvaffaqiyatli bo‘ldi. Preview’da bosh sahifa va yangi stylesheet 200 qaytardi. Test muhiti SQLite; CI workflow’ning GitHub’dagi PostgreSQL natijasi hali ko‘rilmagan; Docker/Caddy real ishga tushirilmagan; yangi vizual dizayn foydalanuvchi usability testidan o‘tmagan. Shu sababli yuqoridagi audit ballari hozircha **qayta baholanmadi** va bu o‘zgarishlar 10/10 yoki production tayyorligi dalili emas.

@@ -30,7 +30,7 @@ from .serializers import (AnswerInputSerializer, AssessmentQuestionSerializer, A
                           ModuleSerializer, NotificationSerializer, ProvisionUserSerializer,
                           ContentVersionSerializer, QuestionSerializer, RecommendationSerializer, SkillProfileSerializer,
                           StudyGroupSerializer, SubmissionSerializer, TrackSerializer, VocabularyEntrySerializer,
-                          UserPublicSerializer)
+                          UserProfileSerializer, UserPublicSerializer)
 
 class LoginView(TokenObtainPairView):
     serializer_class=InstitutionTokenSerializer
@@ -57,12 +57,11 @@ class LogoutView(APIView):
 class MeView(APIView):
     @extend_schema(responses={200:UserPublicSerializer})
     def get(self,request): return Response(UserPublicSerializer(request.user).data)
-    @extend_schema(request=OpenApiTypes.OBJECT,responses={200:UserPublicSerializer})
+    @extend_schema(request=UserProfileSerializer,responses={200:UserPublicSerializer})
     def patch(self,request):
-        allowed={'first_name','last_name','email','phone','preferred_language','region','age_group'}
-        for key,value in request.data.items():
-            if key in allowed: setattr(request.user,key,value)
-        request.user.save(update_fields=list(set(request.data.keys()) & allowed))
+        serializer=UserProfileSerializer(request.user,data=request.data,partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
         return Response(UserPublicSerializer(request.user).data)
 
 class AuditMixin:

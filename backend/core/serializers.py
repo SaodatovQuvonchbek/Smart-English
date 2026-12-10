@@ -1,5 +1,6 @@
 from django.contrib.auth.password_validation import validate_password
 from django.db import transaction
+from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.exceptions import AuthenticationFailed, PermissionDenied
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer, TokenRefreshSerializer
@@ -45,6 +46,18 @@ class UserPublicSerializer(serializers.ModelSerializer):
         fields = ('id','username','first_name','last_name','email','phone','role','preferred_language','region','age_group','is_active','date_joined')
         read_only_fields = fields
 
+class UserProfileSerializer(serializers.ModelSerializer):
+    """Narrow allowlist for a user's own profile; privilege fields are never writable."""
+    class Meta:
+        model = User
+        fields = ('first_name','last_name','email','phone','preferred_language','region','age_group')
+
+    def to_internal_value(self, data):
+        unknown = set(data) - set(self.fields)
+        if unknown:
+            raise serializers.ValidationError({key: 'Bu maydonni profil sozlamalaridan o‘zgartirib bo‘lmaydi.' for key in sorted(unknown)})
+        return super().to_internal_value(data)
+
 class ProvisionUserSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, min_length=12, validators=[validate_password])
     class Meta:
@@ -64,6 +77,8 @@ class ProvisionUserSerializer(serializers.ModelSerializer):
         for key,value in validated_data.items():setattr(instance,key,value)
         if password:instance.set_password(password)
         instance.save()
+        if password:
+            DeviceSession.objects.filter(user=instance,revoked_at__isnull=True).update(revoked_at=timezone.now())
         return instance
 
 class TrackSerializer(serializers.ModelSerializer):
@@ -218,7 +233,19 @@ class SubmissionSerializer(serializers.ModelSerializer):
         if kind==Submission.Kind.WRITING and not text.strip():raise serializers.ValidationError({'text_response':'Writing javobini kiriting.'})
         if kind==Submission.Kind.SPEAKING and not text.strip() and not media:raise serializers.ValidationError('Speaking uchun audio yoki matn javobi kerak.')
         if media and media.size>100*1024*1024:raise serializers.ValidationError({'audio_file':'Audio hajmi 100 MB dan oshmasligi kerak.'})
-        if media and media.name.rsplit('.',1)[-1].lower() not in {'mp3','m4a','wav','ogg','webm'}:raise serializers.ValidationError({'audio_file':'Ruxsat berilgan formatlar: mp3, m4a, wav, ogg, webm.'})
+        if media:
+            extension=media.name.rsplit('.',1)[-1].lower()
+            if extension not in {'mp3','m4a','wav','ogg','webm'}:raise serializers.ValidationError({'audio_file':'Ruxsat berilgan formatlar: mp3, m4a, wav, ogg, webm.'})
+            header=media.read(12)
+            media.seek(0)
+            signatures={
+                'wav':header.startswith(b'RIFF') and header[8:12]==b'WAVE',
+                'ogg':header.startswith(b'OggS'),
+                'webm':header.startswith(bytes.fromhex('1a45dfa3')),
+                'm4a':len(header)>=8 and header[4:8]==b'ftyp',
+                'mp3':header.startswith(b'ID3') or (len(header)>=2 and header[0]==0xff and (header[1]&0xe0)==0xe0),
+            }
+            if not signatures[extension]:raise serializers.ValidationError({'audio_file':'Fayl kengaytmasi audio tarkibiga mos emas yoki format qo‘llanmaydi.'})
         return attrs
     def create(self,validated_data):
         request=self.context['request']

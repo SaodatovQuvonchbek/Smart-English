@@ -46,6 +46,6 @@ urlpatterns=[
 ]
 
 frontend_root=Path(settings.BASE_DIR).parent
-frontend_assets=('index.html','app.js','api-client.js','styles.css','management.css','api-ui.css','manifest.webmanifest','sw.js')
+frontend_assets=('index.html','app.js','api-client.js','styles.css','management.css','api-ui.css','ux-refresh.css','manifest.webmanifest','sw.js')
 urlpatterns.extend(path(asset,serve,{'path':asset,'document_root':frontend_root}) for asset in frontend_assets)
 urlpatterns.append(path('',serve,{'path':'index.html','document_root':frontend_root},name='frontend-home'))

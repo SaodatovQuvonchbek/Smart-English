@@ -151,6 +151,7 @@ services:
       - ./styles.css:/srv/styles.css:ro
       - ./management.css:/srv/management.css:ro
       - ./api-ui.css:/srv/api-ui.css:ro
+      - ./ux-refresh.css:/srv/ux-refresh.css:ro
       - ./api-client.js:/srv/api-client.js:ro
       - ./manifest.webmanifest:/srv/manifest.webmanifest:ro
       - ./sw.js:/srv/sw.js:ro

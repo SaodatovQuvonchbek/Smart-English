@@ -5,6 +5,14 @@
 **Foydalanuvchi bergan dizayn bahosi:** 2/10 — interfeysni noqulay va qoniqarsiz deb topdi. Bu fikr dizayn ishining boshlang‘ich muhim signali; dizayn bo‘yicha amaliy qabul mezonlari foydalanuvchi sinovida tasdiqlanishi shart.  
 **Maqsad:** har bir yo‘nalishda 10/10 talablariga mos, real dalil bilan tekshirilgan mahsulot holatiga borish. Bu reja natijani oldindan kafolatlamaydi: 10/10 faqat barcha qabul mezonlari bajarilib, muassasa va mustaqil tekshiruvlar tasdiqlagandan keyin qo‘yilishi mumkin.
 
+### Bajarilish holati — birinchi iteratsiya (2026-12-10)
+
+- **UI/UX:** yengilroq, o‘qilishi oson design-system qatlam qo‘shildi; mobil navigatsiyada backdrop, `aria-expanded`, keyboard focus/escape va skip-to-content yaxshilandi. Bu hali prototip/usability testdan o‘tmagan, shuning uchun foydalanuvchi tasdig‘i deb hisoblanmaydi.
+- **Xavfsizlik:** `/api/me/` endi profil maydonlarining aniq allowlist’i va til validatsiyasidan foydalanadi; parolni admin reset qilganda foydalanuvchining aktiv device session’lari bekor qilinadi; speaking upload’da hajm/kengaytma bilan birga asosiy audio signature ham tekshiriladi. Regression testlar qo‘shildi.
+- **Transport/so‘rov hajmi:** Caddy’da request body chegarasi va SPA uchun CSP siyosati qo‘shildi; admin/API docs CSP istisnosida qoldi. Caddy/Docker ushbu muhitda yo‘q, shu sabab konfiguratsiya hali real container’da tekshirilmagan.
+- **Avtomatlashtirish:** PostgreSQL 16 xizmatida backend suite, migratsiya/schema checks va frontend/config tekshiruvlari uchun GitHub Actions workflow qo‘shildi. Workflow push’dan keyin masofadagi CI’da muvaffaqiyatli o‘tmaguncha PostgreSQL’da tasdiqlandi deb hisoblanmaydi.
+- **Tekshiruv:** mahalliy SQLite test muhitida 21/21 backend test, Django check, migratsiya drift, OpenAPI validate, production deploy check, JS/Python syntax va Compose/workflow YAML parse o‘tdi. Preview’da bosh sahifa va yangi stylesheet 200 qaytardi. Browser accessibility/usability, load, PostgreSQL, GitHub CI natijasi, pen-test, Caddy parsing/Compose run va backup restore hali bajarilmagan.
+
 ---
 
 ## 1. Asosiy tamoyillar va o‘zgarmas talablar

@@ -3,6 +3,7 @@ from rest_framework.test import APITestCase
 from datetime import timedelta
 from decimal import Decimal
 from django.utils import timezone
+from django.core.files.uploadedfile import SimpleUploadedFile
 from rest_framework import status
 
 from .models import (Assessment, AssessmentQuestion, Attempt, Course, DeviceSession,
@@ -63,6 +64,33 @@ class AuthAndRoleTests(APITestCase):
         self.client.force_authenticate(self.super_admin)
         allowed_role=self.client.post('/api/users/',{'username':'new.admin','password':'Long-Enough-Pass-123','role':'admin'},format='json')
         self.assertEqual(allowed_role.status_code,status.HTTP_201_CREATED)
+
+    def test_self_profile_rejects_privilege_fields_and_validates_language(self):
+        self.client.force_authenticate(self.student)
+        forbidden=self.client.patch('/api/me/',{'first_name':'Learner','role':'admin','is_staff':True},format='json')
+        self.assertEqual(forbidden.status_code,status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(self.student.role,User.Role.STUDENT)
+        invalid_language=self.client.patch('/api/me/',{'preferred_language':'xx'},format='json')
+        self.assertEqual(invalid_language.status_code,status.HTTP_400_BAD_REQUEST)
+        updated=self.client.patch('/api/me/',{'first_name':'Dilnoza','preferred_language':'ru'},format='json')
+        self.assertEqual(updated.status_code,status.HTTP_200_OK)
+        self.assertEqual(updated.data['first_name'],'Dilnoza')
+        self.assertEqual(updated.data['preferred_language'],'ru')
+        self.assertEqual(updated.data['role'],User.Role.STUDENT)
+
+    def test_admin_password_reset_revokes_target_device_sessions(self):
+        login=self.login('student.one','Correct-Horse-Battery-01')
+        self.assertEqual(login.status_code,status.HTTP_200_OK)
+        session=DeviceSession.objects.get(user=self.student,revoked_at__isnull=True)
+        self.client.force_authenticate(self.admin)
+        changed=self.client.patch(f'/api/users/{self.student.id}/',{'password':'New-Strong-Password-01'},format='json')
+        self.assertEqual(changed.status_code,status.HTTP_200_OK)
+        session.refresh_from_db()
+        self.assertIsNotNone(session.revoked_at)
+        self.client.force_authenticate(user=None)
+        self.client.credentials(HTTP_AUTHORIZATION='Bearer '+login.data['access'])
+        self.assertEqual(self.client.get('/api/me/').status_code,status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(self.login('student.one','New-Strong-Password-01').status_code,status.HTTP_200_OK)
 
 class AssessmentWorkflowTests(APITestCase):
     def setUp(self):
@@ -202,3 +230,9 @@ class AssessmentWorkflowTests(APITestCase):
         completed=self.client.post(f'/api/lessons/{lesson.id}/progress/',{'video_percent':100},format='json')
         self.assertEqual(completed.status_code,status.HTTP_200_OK)
         self.assertTrue(completed.data['completed'])
+
+    def test_speaking_upload_checks_audio_signature_not_just_extension(self):
+        upload=SimpleUploadedFile('voice.wav',b'not actually a wave file',content_type='audio/wav')
+        response=self.client.post('/api/submissions/',{'kind':'speaking','audio_file':upload},format='multipart')
+        self.assertEqual(response.status_code,status.HTTP_400_BAD_REQUEST)
+        self.assertIn('audio_file',response.data)

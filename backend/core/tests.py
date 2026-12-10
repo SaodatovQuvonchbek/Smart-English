@@ -6,7 +6,7 @@ from django.utils import timezone
 from rest_framework import status
 
 from .models import (Assessment, AssessmentQuestion, Attempt, Course, DeviceSession,
-                    Enrollment, LiveSession, Module, Question, Recommendation, StudyGroup, Track, User)
+                    Enrollment, LiveSession, Module, Question, Recommendation, StudyGroup, Submission, Track, User)
 
 class AuthAndRoleTests(APITestCase):
     def setUp(self):
@@ -40,6 +40,16 @@ class AuthAndRoleTests(APITestCase):
         self.assertEqual(self.client.get('/api/me/').status_code,status.HTTP_200_OK)
         old_refresh=self.client.post('/api/auth/refresh/',{'refresh':login.data['refresh']},format='json')
         self.assertEqual(old_refresh.status_code,status.HTTP_401_UNAUTHORIZED)
+
+    def test_admin_assigns_track_enrollment_to_provisioned_learner(self):
+        track=Track.objects.create(slug='staff-assigned-track',kind=Track.Kind.IELTS_GENERAL,title={'uz':'IELTS General'})
+        self.client.force_authenticate(self.admin)
+        response=self.client.post('/api/enrollments/',{'user':self.student.id,'track':track.id,'is_primary':True,'target_band':'6.5'},format='json')
+        self.assertEqual(response.status_code,status.HTTP_201_CREATED)
+        self.assertEqual(response.data['user'],self.student.id)
+        self.assertEqual(response.data['track'],track.id)
+        self.client.force_authenticate(self.student)
+        self.assertEqual(self.client.get('/api/courses/').status_code,status.HTTP_200_OK)
 
     def test_user_creation_is_admin_provisioned_and_role_protected(self):
         self.client.force_authenticate(self.student)
@@ -105,10 +115,31 @@ class AssessmentWorkflowTests(APITestCase):
         blocked=self.client.patch(f'/api/question-bank/{self.q1.id}/',{'prompt':{'en':'Tampered'}},format='json')
         self.assertEqual(blocked.status_code,status.HTTP_404_NOT_FOUND)
 
+    def test_admin_must_add_approved_question_before_publishing_course_assessment(self):
+        admin=User.objects.create_user(username='test.admin',password='Admin-Password-Test-01',role=User.Role.ADMIN)
+        course=Course.objects.create(track=self.track,slug='publishing-course',title={'uz':'Nashr kursi'})
+        assessment=Assessment.objects.create(track=self.track,course=course,title={'uz':'1-modul testi'},published=False)
+        self.client.force_authenticate(admin)
+        empty_course=self.client.patch(f'/api/courses/{course.id}/',{'status':'published'},format='json')
+        self.assertEqual(empty_course.status_code,status.HTTP_400_BAD_REQUEST)
+        blocked=self.client.patch(f'/api/assessments/{assessment.id}/',{'published':True},format='json')
+        self.assertEqual(blocked.status_code,status.HTTP_400_BAD_REQUEST)
+        AssessmentQuestion.objects.create(assessment=assessment,question=self.q1,order=1)
+        allowed=self.client.patch(f'/api/assessments/{assessment.id}/',{'published':True},format='json')
+        self.assertEqual(allowed.status_code,status.HTTP_200_OK)
+        self.assertTrue(allowed.data['published'])
+        course_published=self.client.patch(f'/api/courses/{course.id}/',{'status':'published'},format='json')
+        self.assertEqual(course_published.status_code,status.HTTP_200_OK)
+        another_track=Track.objects.create(slug='cefr-b2',kind=Track.Kind.CEFR,title={'uz':'Multilevel'})
+        other_course=Course.objects.create(track=another_track,slug='other-track-course',title={'uz':'Boshqa yo‘nalish'})
+        mismatch=self.client.patch(f'/api/assessments/{assessment.id}/',{'course':other_course.id},format='json')
+        self.assertEqual(mismatch.status_code,status.HTTP_400_BAD_REQUEST)
+
     def test_course_grades_are_scoped_and_percentage_is_normalized(self):
         course=Course.objects.create(track=self.track,slug='scorebook-course',title={'uz':'IELTS kursi'},status=Course.Status.PUBLISHED)
         self.assessment.course=course;self.assessment.save(update_fields=['course'])
         Attempt.objects.create(user=self.student,assessment=self.assessment,status=Attempt.Status.SUBMITTED,score=Decimal('1'),band_score=Decimal('5.0'),submitted_at=timezone.now())
+        Submission.objects.create(user=self.student,assessment=self.assessment,kind=Submission.Kind.WRITING,status=Submission.Status.GRADED,rubric_scores={'task_response':'6.0','coherence_and_cohesion':'6.5'},teacher_feedback='Aniq misollar bilan boyiting.',graded_at=timezone.now())
         other=User.objects.create_user(username='other.learner',password='Other-Learner-Password-01',role=User.Role.STUDENT)
         Enrollment.objects.create(user=other,track=self.track)
         Attempt.objects.create(user=other,assessment=self.assessment,status=Attempt.Status.SUBMITTED,score=Decimal('2'),band_score=Decimal('7.0'),submitted_at=timezone.now())
@@ -117,6 +148,9 @@ class AssessmentWorkflowTests(APITestCase):
         self.assertEqual(response.data['summary']['learner_count'],1)
         self.assertEqual(response.data['learners'][0]['student_id'],self.student.id)
         self.assertEqual(response.data['learners'][0]['grades'][0]['percentage'],'50.00')
+        writing_grade=next(item for item in response.data['learners'][0]['grades'] if item['kind']=='writing')
+        self.assertEqual(writing_grade['band_score'],'6.5')
+        self.assertEqual(writing_grade['teacher_feedback'],'Aniq misollar bilan boyiting.')
         teacher=User.objects.create_user(username='score.teacher',password='Score-Teacher-Password-01',role=User.Role.TEACHER)
         group=StudyGroup.objects.create(name='Score group',track=self.track,teacher=teacher);group.students.add(self.student)
         self.client.force_authenticate(teacher)

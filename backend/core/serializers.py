@@ -162,6 +162,10 @@ class AssessmentSerializer(serializers.ModelSerializer):
         course=attrs.get('course',self.instance.course if self.instance else None)
         track=attrs.get('track',self.instance.track if self.instance else None)
         if course and track and course.track_id!=track.id:raise serializers.ValidationError({'course':'Imtihon va kurs bir xil yo‘nalishda bo‘lishi kerak.'})
+        published=attrs.get('published',self.instance.published if self.instance else False)
+        if published:
+            if not self.instance:raise serializers.ValidationError({'published':'Avval qoralama yarating, savollar qo‘shing, so‘ng nashr qiling.'})
+            if not self.instance.items.filter(question__is_approved=True).exists():raise serializers.ValidationError({'published':'Nashr qilishdan oldin kamida bitta tasdiqlangan savol qo‘shing.'})
         return attrs
     def validate_cefr_cut_scores(self,value):
         levels={'A1','A2','B1','B2','C1','C2'}

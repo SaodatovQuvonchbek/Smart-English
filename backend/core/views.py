@@ -155,11 +155,17 @@ class CourseViewSet(AuditMixin,viewsets.ModelViewSet):
         track_ids=user.enrollments.values_list('track_id',flat=True)
         return qs.filter(status=Course.Status.PUBLISHED,track_id__in=track_ids)
     def perform_create(self,serializer):
+        if serializer.validated_data.get('status')==Course.Status.PUBLISHED:raise ValidationError({'status':'Kursni avval qoralama yarating, kontent qo‘shing, so‘ng nashr qiling.'})
         obj=serializer.save(created_by=self.request.user)
         if self.request.user.role=='teacher': obj.status=Course.Status.DRAFT;obj.save(update_fields=['status'])
         self.audit(self.request,'course.created',obj);self.save_version(self.request,obj)
     def perform_update(self,serializer):
         if self.request.user.role=='teacher' and serializer.instance.status!=Course.Status.DRAFT:raise PermissionDenied('Nashr qilingan yoki tekshiruvdagi kursni o‘qituvchi o‘zgartira olmaydi; administrator bilan bog‘laning.')
+        next_status=serializer.validated_data.get('status',serializer.instance.status)
+        if next_status==Course.Status.PUBLISHED and serializer.instance.status!=Course.Status.PUBLISHED:
+            has_lessons=Lesson.objects.filter(module__course=serializer.instance,is_published=True).exists()
+            has_assessments=Assessment.objects.filter(course=serializer.instance,published=True).exists()
+            if not has_lessons and not has_assessments:raise ValidationError({'status':'Kursni nashr qilishdan oldin kamida bitta nashr qilingan dars yoki imtihon qo‘shing.'})
         obj=serializer.save()
         if self.request.user.role=='teacher':
             obj.status=Course.Status.DRAFT;obj.published_at=None;obj.save(update_fields=['status','published_at'])
@@ -186,7 +192,15 @@ class CourseViewSet(AuditMixin,viewsets.ModelViewSet):
             student=rows.setdefault(attempt.user_id,{'student_id':attempt.user_id,'student_name':(f'{attempt.user.first_name} {attempt.user.last_name}'.strip() or attempt.user.username),'username':attempt.user.username,'grades':[]})
             max_score=assessment_max.get(attempt.assessment_id,Decimal('0'))
             percentage=(attempt.score/max_score*100).quantize(Decimal('0.01'),rounding=ROUND_HALF_UP) if attempt.score is not None and max_score else None
-            student['grades'].append({'attempt_id':attempt.id,'assessment_id':attempt.assessment_id,'assessment_title':attempt.assessment.title,'kind':attempt.assessment.kind,'status':attempt.status,'score':str(attempt.score) if attempt.score is not None else None,'max_score':str(max_score) if max_score else None,'percentage':str(percentage) if percentage is not None else None,'band_score':str(attempt.band_score) if attempt.band_score is not None else None,'cefr_level':attempt.cefr_level or None,'submitted_at':attempt.submitted_at.isoformat() if attempt.submitted_at else None})
+            student['grades'].append({'attempt_id':attempt.id,'assessment_id':attempt.assessment_id,'assessment_title':attempt.assessment.title,'kind':attempt.assessment.kind,'status':attempt.status,'score':str(attempt.score) if attempt.score is not None else None,'max_score':str(max_score) if max_score else None,'percentage':str(percentage) if percentage is not None else None,'band_score':str(attempt.band_score) if attempt.band_score is not None else None,'cefr_level':attempt.cefr_level or None,'teacher_feedback':'','submitted_at':attempt.submitted_at.isoformat() if attempt.submitted_at else None})
+        submissions=Submission.objects.filter(user_id__in=learner_ids,assessment_id__in=assessment_ids,status=Submission.Status.GRADED).select_related('assessment','user').order_by('user__last_name','user__first_name','graded_at','id')
+        for submission in submissions:
+            rubric=[Decimal(str(value)) for value in submission.rubric_scores.values()]
+            if not rubric:continue
+            average=sum(rubric)/len(rubric);band=(average*2).quantize(Decimal('1'),rounding=ROUND_HALF_UP)/2
+            percentage=(band/Decimal('9')*100).quantize(Decimal('0.01'),rounding=ROUND_HALF_UP)
+            student=rows.setdefault(submission.user_id,{'student_id':submission.user_id,'student_name':(f'{submission.user.first_name} {submission.user.last_name}'.strip() or submission.user.username),'username':submission.user.username,'grades':[]})
+            student['grades'].append({'attempt_id':f'submission-{submission.id}','assessment_id':submission.assessment_id,'assessment_title':submission.assessment.title,'kind':submission.kind,'status':submission.status,'score':str(band),'max_score':'9.0','percentage':str(percentage),'band_score':str(band),'cefr_level':None,'teacher_feedback':submission.teacher_feedback,'submitted_at':(submission.graded_at or submission.submitted_at).isoformat()})
         if user.role=='student':
             student=rows.get(user.id,{'student_id':user.id,'student_name':user.get_full_name() or user.username,'username':user.username,'grades':[]})
             rows=[student]
@@ -336,6 +350,7 @@ class QuestionViewSet(AuditMixin,viewsets.ModelViewSet):
 class AssessmentQuestionViewSet(viewsets.ModelViewSet):
     serializer_class=AssessmentQuestionWriteSerializer
     permission_classes=[IsTeacherOrAbove]
+    filterset_fields=('assessment',)
     def get_serializer_class(self):
         return AssessmentQuestionSerializer if self.action in ('list','retrieve') else AssessmentQuestionWriteSerializer
     def get_queryset(self):

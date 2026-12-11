@@ -579,6 +579,12 @@ class GroupViewSet(viewsets.ModelViewSet):
         if self.request.user.role=='teacher':serializer.save(teacher=self.request.user)
         else:serializer.save()
 
+    @action(detail=True,methods=['get'])
+    def roster(self,request,pk=None):
+        group=self.get_object()
+        students=group.students.filter(is_active=True).order_by('last_name','first_name','username')
+        return Response({'group_id':group.id,'students':[{'id':student.id,'username':student.username,'full_name':student.get_full_name() or student.username,'preferred_language':student.preferred_language} for student in students]})
+
 class RecommendationViewSet(viewsets.ModelViewSet):
     serializer_class=RecommendationSerializer
     http_method_names=['get','patch','head','options']

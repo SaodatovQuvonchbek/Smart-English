@@ -92,6 +92,23 @@ class AuthAndRoleTests(APITestCase):
         self.assertEqual(self.client.get('/api/me/').status_code,status.HTTP_401_UNAUTHORIZED)
         self.assertEqual(self.login('student.one','New-Strong-Password-01').status_code,status.HTTP_200_OK)
 
+    def test_group_roster_is_scoped_to_the_assigned_teacher(self):
+        from .models import StudyGroup, Track
+        track=Track.objects.create(slug='group-roster-track',kind=Track.Kind.CEFR,title={'uz':'CEFR'})
+        teacher=User.objects.create_user(username='roster.teacher',password='Roster-Teacher-Pass-01',role=User.Role.TEACHER)
+        other_teacher=User.objects.create_user(username='other.teacher',password='Other-Teacher-Pass-01',role=User.Role.TEACHER)
+        group=StudyGroup.objects.create(name='My group',track=track,teacher=teacher)
+        group.students.add(self.student)
+        self.client.force_authenticate(teacher)
+        roster=self.client.get(f'/api/groups/{group.id}/roster/')
+        self.assertEqual(roster.status_code,status.HTTP_200_OK)
+        self.assertEqual(roster.data['students'][0]['id'],self.student.id)
+        self.assertNotIn('email',roster.data['students'][0])
+        unrelated=StudyGroup.objects.create(name='Other group',track=track,teacher=other_teacher)
+        self.assertEqual(self.client.get(f'/api/groups/{unrelated.id}/roster/').status_code,status.HTTP_404_NOT_FOUND)
+        self.client.force_authenticate(self.student)
+        self.assertEqual(self.client.get(f'/api/groups/{group.id}/roster/').status_code,status.HTTP_403_FORBIDDEN)
+
 class AssessmentWorkflowTests(APITestCase):
     def setUp(self):
         self.student=User.objects.create_user(username='learner',password='Learner-Password-01',role=User.Role.STUDENT)

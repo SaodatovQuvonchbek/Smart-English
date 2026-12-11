@@ -5,7 +5,7 @@ Bitta fayl: **`RUN-SERVER.exe`** (Go backend + Vite/React/TS frontend ichiga ko�
 ## 1. EXE ni yig‘ish (bir marta, Windows)
 
 1. `deploy/BUILD.BAT` ni ikki marta bosing.
-   - Go va Node tekshiriladi; yo‘q bo‘lsa `winget` orqali **avto-o‘rnatiladi**.
+   - Go va Node tekshiriladi; yo‘q bo‘lsa **4 yo‘l bilan avto-o‘rnatiladi**: `winget` → `choco` → `scoop` → rasmiy saytdan portable yuklab olish (`tools/` papkasiga, administrator huquqisiz).
    - Frontend yig‘iladi, Go binary ichiga ko‘miladi.
 2. Natija: `dist/RUN-SERVER.exe`
 

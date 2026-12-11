@@ -110,9 +110,19 @@ export function Mock({ lang }: { lang: Lang }) {
   const [attempt, setAttempt] = useState<any>(null);
   const [questions, setQuestions] = useState<ExamQ[]>([]);
   const [answers, setAnswers] = useState<Record<number, string>>({});
+  const [flags, setFlags] = useState<Record<number, boolean>>({});
+  const [sectionIdx, setSectionIdx] = useState(0);
   const [left, setLeft] = useState(0);
+  const [savedAt, setSavedAt] = useState('');
   const [result, setResult] = useState<any>(null);
   const [error, setError] = useState('');
+  const [confirmStart, setConfirmStart] = useState<any>(null);
+
+  const sections: any[] = attempt?.sections || [];
+  const sectionKeys = sections.map((s: any, i: number) => String(s.key || s.name || i));
+  const currentKey = sectionKeys[sectionIdx] || '';
+  const sectionQuestions = questions.filter((q) => q.section === currentKey || (!currentKey && true));
+  const isLast = sectionIdx >= sections.length - 1;
 
   useEffect(() => {
     if (!attempt) return;
@@ -125,10 +135,11 @@ export function Mock({ lang }: { lang: Lang }) {
     return () => clearInterval(iv);
   }, [attempt]);
 
-  const start = async (id: number) => {
+  const start = async (a: any) => {
     try {
-      const r = await request<any>(`/api/assessments/${id}/start`, { method: 'POST' });
-      setAttempt(r); setQuestions(r.questions || []); setResult(null);
+      const r = await request<any>(`/api/assessments/${a.id}/start`, { method: 'POST' });
+      setAttempt(r); setQuestions(r.questions || []); setResult(null); setSectionIdx(0); setConfirmStart(null);
+      document.documentElement.requestFullscreen?.().catch(() => {});
     } catch (e: any) { setError(e.message); }
   };
 
@@ -139,24 +150,54 @@ export function Mock({ lang }: { lang: Lang }) {
       await request(`/api/attempts/${attempt.attempt_id}/save`, {
         method: 'POST', body: JSON.stringify({ question_id: qid, response: { value } }),
       });
+      setSavedAt(new Date().toLocaleTimeString());
     } catch { /* autosave keyingi urinishda qayta yuboriladi */ }
   };
+
+  const nextSection = () => { if (!isLast) setSectionIdx(sectionIdx + 1); };
 
   const submit = async () => {
     if (!attempt) return;
     try {
       const r = await request<any>(`/api/attempts/${attempt.attempt_id}/submit`, { method: 'POST' });
       setResult(r); setAttempt(null);
+      document.exitFullscreen?.().catch(() => {});
     } catch (e: any) { setError(e.message); }
   };
 
   if (result) {
+    const skills = Object.entries(result.skills || {}).map(([k, v]: [string, any]) => ({ key: k, ...v }));
+    return (
+      <div className="grid">
+        <div className="card">
+          <h2>{t('analytics', lang)}</h2>
+          <p>Ball: <b>{result.score} / {result.max_score}</b> ({Math.round(result.percentage)}%)</p>
+          <p>Band: <b>{result.band_score ?? '—'}</b> · CEFR: <b>{result.cefr_level || '—'}</b></p>
+        </div>
+        <div className="card">
+          <h3>{t('analytics', lang)}</h3>
+          <div className="list">
+            {skills.map((s: any) => (
+              <div className="item" key={s.key}><b>{s.key}</b><span>{s.correct}/{s.total} · {Math.round(s.accuracy)}%</span></div>
+            ))}
+            {!skills.length && <p className="empty">—</p>}
+          </div>
+        </div>
+        <button className="btn" onClick={() => setResult(null)}>{t('back', lang)}</button>
+      </div>
+    );
+  }
+
+  if (confirmStart) {
     return (
       <div className="card">
-        <h2>{t('analytics', lang)}</h2>
-        <p>Ball: <b>{result.score} / {result.max_score}</b> ({Math.round(result.percentage)}%)</p>
-        <p>Band: <b>{result.band_score ?? '—'}</b> · CEFR: <b>{result.cefr_level || '—'}</b></p>
-        <button className="btn" onClick={() => setResult(null)}>{t('back', lang)}</button>
+        <h2>{titleOf(confirmStart.title, lang)}</h2>
+        <p>{confirmStart.kind} · {confirmStart.duration_minutes} min · {t('mock', lang)}</p>
+        <p style={{ color: 'var(--muted)' }}>Qoidalar: taymer to‘xtamaydi, bo‘limdan orqaga qaytib bo‘lmadi, javoblar har 10 soniyada avtomatik saqlanadi.</p>
+        <div className="row">
+          <button className="btn" onClick={() => start(confirmStart)}>{t('start', lang)}</button>
+          <button className="btn ghost" onClick={() => setConfirmStart(null)}>{t('back', lang)}</button>
+        </div>
       </div>
     );
   }
@@ -164,27 +205,47 @@ export function Mock({ lang }: { lang: Lang }) {
   if (attempt) {
     const mm = String(Math.floor(left / 60)).padStart(2, '0');
     const ss = String(left % 60).padStart(2, '0');
+    const sec = sections[sectionIdx];
     return (
       <div className="grid">
         <div className="exam-head">
           <span className={`timer ${left < 300 ? 'urgent' : ''}`}>{mm}:{ss}</span>
-          <button className="btn" onClick={submit}>{t('submit', lang)}</button>
+          <span className="pill">{sec?.name || ''} · {sectionIdx + 1}/{sections.length}</span>
+          <span style={{ color: 'var(--muted)', fontSize: 13 }}>{savedAt ? `✓ ${savedAt}` : ''}</span>
+          <button className="btn ghost" onClick={() => document.documentElement.requestFullscreen?.().catch(() => {})}>⛶</button>
+          {isLast
+            ? <button className="btn" onClick={submit}>{t('submit', lang)}</button>
+            : <button className="btn" onClick={nextSection}>{t('start', lang)} →</button>}
         </div>
         {error && <p className="error">{error}</p>}
-        {questions.map((q, i) => (
-          <div className="qcard" key={q.id}>
-            <h4>{i + 1}. {titleOf(q.prompt, lang)} <span className="pill">{q.skill}</span></h4>
-            {(q.options || []).map((o: any) => (
-              <label className="opt" key={o.id || o.label}>
-                <input type="radio" name={`q${q.id}`} checked={answers[q.id] === o.label}
-                  onChange={() => save(q.id, o.label)} /> {o.label}
-              </label>
+        <div className="card">
+          <div className="row" style={{ gap: 6 }}>
+            {questions.map((q, i) => (
+              <button key={q.id} className={`btn ghost ${answers[q.id] ? '' : ''}`} style={{ padding: '4px 8px', fontSize: 12, opacity: q.section === currentKey ? 1 : 0.4 }}>
+                {flags[q.id] ? '⚑' : ''}{i + 1}
+              </button>
             ))}
-            {!(q.options || []).length && (
-              <input className="input" placeholder="…" value={answers[q.id] || ''} onChange={(e) => save(q.id, e.target.value)} />
-            )}
           </div>
-        ))}
+        </div>
+        {sectionQuestions.map((q) => {
+          const globalIdx = questions.indexOf(q) + 1;
+          return (
+            <div className="qcard" key={q.id}>
+              <h4>{globalIdx}. {titleOf(q.prompt, lang)} <span className="pill">{q.skill}</span>
+                <button className="btn ghost" style={{ marginLeft: 8, padding: '2px 8px' }} onClick={() => setFlags({ ...flags, [q.id]: !flags[q.id] })}>{flags[q.id] ? '⚑' : '⚐'}</button>
+              </h4>
+              {(q.options || []).map((o: any) => (
+                <label className="opt" key={o.id || o.label}>
+                  <input type="radio" name={`q${q.id}`} checked={answers[q.id] === o.label}
+                    onChange={() => save(q.id, o.label)} /> {o.label}
+                </label>
+              ))}
+              {!(q.options || []).length && (
+                <input className="input" placeholder="…" value={answers[q.id] || ''} onChange={(e) => save(q.id, e.target.value)} />
+              )}
+            </div>
+          );
+        })}
       </div>
     );
   }
@@ -195,7 +256,7 @@ export function Mock({ lang }: { lang: Lang }) {
       {(assessments || []).map((a) => (
         <div className="item" key={a.id}>
           <div><b>{titleOf(a.title, lang)}</b><small>{a.kind} · {a.duration_minutes} min</small></div>
-          <button className="btn" onClick={() => start(a.id)}>{t('start', lang)}</button>
+          <button className="btn" onClick={() => setConfirmStart(a)}>{t('start', lang)}</button>
         </div>
       ))}
       {assessments && !assessments.length && <p className="empty">—</p>}

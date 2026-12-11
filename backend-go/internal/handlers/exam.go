@@ -237,7 +237,16 @@ func (s *Server) SubmitAttempt(c *gin.Context) {
 				uid, lessonID, reason, skill, qtype, "open")
 		}
 	}
-	c.JSON(http.StatusOK, gin.H{"score": score, "max_score": maxScore, "percentage": pct, "band_score": band, "cefr_level": cefr})
+	skills := map[string]any{}
+	for key, b := range buckets {
+		parts := strings.SplitN(key, "|", 2)
+		acc := 0.0
+		if b[1] > 0 {
+			acc = float64(b[0]) / float64(b[1]) * 100
+		}
+		skills[parts[0]+"|"+parts[1]] = gin.H{"correct": b[0], "total": b[1], "accuracy": acc}
+	}
+	c.JSON(http.StatusOK, gin.H{"score": score, "max_score": maxScore, "percentage": pct, "band_score": band, "cefr_level": cefr, "skills": skills})
 }
 
 func (s *Server) findLesson(skill, qtype string) any {

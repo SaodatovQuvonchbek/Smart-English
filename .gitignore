@@ -1,7 +1,7 @@
 node_modules/
 tools/
-frontend/dist/
-dist/
+/frontend/dist/
+/dist/
 *.exe
 data/
 *.db

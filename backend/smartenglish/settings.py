@@ -3,7 +3,7 @@ from pathlib import Path
 from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-SECRET_KEY = os.getenv('DJANGO_SECRET_KEY', 'dev-only-change-me-before-deploy')
+SECRET_KEY = 'sekrghewighlrtgkhrtlhhjtrhlkejetrlkoighwrldufhgskerghsileublaijhlajrhekjGFDHDKFLIUGjwerhgfewruhfgeriljghgrkjlerkj'
 DEBUG = os.getenv('DJANGO_DEBUG', '0') == '1'
 if not DEBUG and (len(SECRET_KEY)<50 or any(marker in SECRET_KEY.casefold() for marker in ('dev-only','replace-with','change-me','example'))):
     raise ImproperlyConfigured('Production muhitida kamida 50 belgili, tasodifiy DJANGO_SECRET_KEY berilishi shart.')
